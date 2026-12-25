@@ -1,6 +1,19 @@
-# Agarwal Gajak Inventory 2.0
+# Agarwal Gajak Inventory 2.1
 
 A native Kotlin app for Android 8 or later and a standalone browser edition in index.html. Both run offline and store stock separately on each device. Use CSV for a single day or JSON for all days when transferring between editions.
+
+## Android release
+
+[Download the signed APK from GitHub Releases](https://github.com/HarshAggarwal18/Agarwal-gajak-Inventory/releases/tag/v2.1)
+
+Version 2.1 updates version 2.0 in place. Back up through **Data** before installing and keep the existing app installed. The Android app has four tabs.
+
+- **Stock** shows the daily overview, previous day, search, filters and quantity controls. Tap Stock again to return to the totals.
+- **Categories** shows counts and weights by category. Tap a name to open the group, **+** to add a product there or the pencil to edit the group. Use an item's pencil to change its category.
+- **Weights** manages reusable tags. Removing a shortcut keeps existing stock and variants intact.
+- **Data** provides imports, exports, backups and a confirmed reset for the selected date.
+
+<p><img src="docs/stock.png" width="290" alt="English stock screen"> <img src="docs/hindi.png" width="290" alt="Hindi stock screen"></p>
 
 ## Daily stock
 
@@ -8,8 +21,8 @@ A native Kotlin app for Android 8 or later and a standalone browser edition in i
 - A new date starts at zero with seven categories, 18 items and 35 weights or your latest edited catalog. The catalog contains no counts. Saved days keep their own copies. A date you only view has no saved entry.
 - Previous day shows the calendar day immediately before the selected date. Tap it for the bilingual report. Copy summary copies the selected date for WhatsApp.
 - Empty day asks for confirmation, then resets counts on that date. Products and weights remain.
-- Use + Tag to save reusable weights across dates. Custom weights entered on items also become tags. One 200g (3kg) unit counts as a 3 kg carton.
-- Choose + Item and select a category. Pencil buttons edit names and remove records. + Weight adds sizes.
+- Use Weights → New weight tag to save reusable weights across dates. Custom weights entered on items also become tags. One 200g (3kg) unit counts as a 3 kg carton.
+- Choose + Add item. An active category is preselected. Pencil buttons edit names and remove records. + Weight adds sizes.
 
 ## Import and backup
 

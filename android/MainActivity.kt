@@ -26,6 +26,34 @@ class MainActivity: Activity() {
     private lateinit var cards:LinearLayout
     private lateinit var scroll:ScrollView
     private lateinit var grand:TextView
+    private lateinit var weightTotal:TextView
+    private lateinit var inventoryHeading:View
+    private val plate by lazy { assets.open("gajak.png").use { BitmapFactory.decodeStream(it) }.apply{setHasMipMap(true)} }
+    private fun symbol(name:String,size:Int=20,color:Int=wine) =
+        requireNotNull(getDrawable(resources.getIdentifier(name,"drawable",packageName))).mutate().apply {
+            setTint(color)
+            setBounds(0,0,dp(size),dp(size))
+        }
+    private fun <V:TextView> V.icon(name:String,color:Int=wine,size:Int=17):V=apply{
+        setCompoundDrawables(symbol(name,size,color),null,null,null)
+        compoundDrawablePadding=dp(6)
+    }
+    private fun serif(s:String,size:Int,color:Int=ink)=label(s,size,color).apply{
+        typeface=Typeface.create("serif",Typeface.BOLD)
+    }
+    private fun surface()=bg(white,16).apply{setStroke(dp(1),0xffeae3da.toInt())}
+    private fun editButton(what:String,fn:()->Unit)=button("",white,wine,fn).apply{
+        contentDescription=t("Edit ","बदलें ")+what
+        setCompoundDrawables(symbol("edit",17,muted),null,null,null)
+        pad(12,8)
+    }
+    private fun LinearLayout.divider()=addView(View(this@MainActivity).apply{
+        setBackgroundColor(0xffefe9e2.toInt())
+    },LinearLayout.LayoutParams(-1,dp(1)).apply{topMargin=dp(7);bottomMargin=dp(3)})
+    private fun roundedDialog(d:AlertDialog){
+        d.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(bg(white,22),dp(10)))
+        for(code in listOf(-1,-2,-3)) d.getButton(code)?.setTextColor(wine)
+    }
     private val wine=Color.rgb(115,26,50)
     private val peach=Color.rgb(252,239,233)
     private val cream=Color.rgb(250,248,243)
@@ -78,6 +106,7 @@ class MainActivity: Activity() {
     private fun editor(title:String,body:LinearLayout,save:()->Unit){
         body.pad(18,9)
         val d=dialog(title).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("Save","सेव करें"),null).show()
+        roundedDialog(d)
         body.tag=d
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             try{save();d.dismiss()}catch(e:Exception){toast(e.message.orEmpty())}
@@ -114,7 +143,7 @@ class MainActivity: Activity() {
         if(!prefs.contains("started")){
             prefs.edit().putBoolean("started",true).apply()
             val info=packageManager.getPackageInfo(packageName,0)
-            if(info.lastUpdateTime>info.firstInstallTime) dialog("Agarwal Gajak • 2.0")
+            if(info.lastUpdateTime>info.firstInstallTime) dialog("Agarwal Gajak • 2.1")
                 .setMessage("Each date starts at zero. Restore your previous JSON backup on the correct date from Data.\n\nहर दिन स्टॉक शून्य से शुरू होता है। सही तारीख चुनकर डेटा से पुराना JSON बैकअप लाएँ।")
                 .setPositiveButton("OK",null).show()
         }
@@ -122,7 +151,8 @@ class MainActivity: Activity() {
     override fun onSaveInstanceState(out:Bundle){out.putString("day",day.toString());super.onSaveInstanceState(out)}
     private fun update(){
         val v=stock.sizes()
-        grand.text="${v.sumOf{it.qty.toLong()}} "+t("units","यूनिट")+"    ·    "+kg(v.sumOf{it.total})+" kg"
+        grand.text=v.sumOf{it.qty.toLong()}.toString()
+        weightTotal.text=kg(v.sumOf{it.total})+" kg"
     }
     private fun render(keep:Boolean=false){
         val y=if(keep && ::scroll.isInitialized) scroll.scrollY else 0
@@ -134,46 +164,92 @@ class MainActivity: Activity() {
         }
         val head=panel().apply{setBackgroundColor(white);pad(12,6);isFocusableInTouchMode=true}
         val bar=panel(true)
-        bar.put(label("Agarwal Gajak",21,wine,true).apply{typeface=Typeface.create("serif",Typeface.BOLD)},1f)
+        bar.addView(ImageView(this).apply{setImageDrawable(applicationInfo.loadIcon(packageManager))},dp(36),dp(36))
+        bar.put(serif("Agarwal Gajak",20,wine),1f,8)
         bar.put(button(t("हिन्दी","English"),white){hi=!hi;prefs.edit().putBoolean("hi",hi).apply();render(true)})
-        bar.put(button(t("Data ▾","डेटा ▾")){dataMenu()},gap=3)
+
         head.put(bar)
         val days=panel(true)
         days.put(button("‹",cream){openDate(day.minusDays(1))})
-        days.put(button(date(day)+" ▾",white){
+        days.put(button(date(day),white){
             DatePickerDialog(this,{_,a,b,c->openDate(LocalDate.of(a,b+1,c))},day.year,day.monthValue-1,day.dayOfMonth).show()
-        },1f)
+        }.icon("calendar").apply{textSize=13f},1f)
         days.put(button("›",cream){openDate(day.plusDays(1))})
-        days.put(button(t("Today","आज"),white){openDate(LocalDate.now())},gap=3)
+        if(day!=LocalDate.now()) days.put(button(t("Today","आज"),peach){openDate(LocalDate.now())},gap=3)
         head.put(days,gap=4)
         root.put(head)
         val body=panel().apply{pad(12,10)}
-        scroll=ScrollView(this).apply{addView(body)}
+        scroll=ScrollView(this).apply{isVerticalScrollBarEnabled=false;addView(body)}
         root.put(scroll,1f)
-        val hero=panel().apply{background=bg(wine,18);pad(16,14)}
-        hero.put(label(t("DAILY STOCK","दैनिक स्टॉक"),12,gold,true).apply{letterSpacing=.13f})
-        grand=label("",25,white,true)
-        hero.put(grand,gap=5);update()
-        val actions=panel(true)
-        actions.put(button(t("Copy summary","सारांश कॉपी करें"),gold){copy(stock.report(day.toString()))},1f)
-        actions.put(button(t("Empty day","दिन खाली करें"),0xff90374c.toInt(),white){reset()},1f,8)
-        hero.put(actions,gap=13)
+        val nav=panel(true).apply{
+            setBackgroundColor(white);elevation=dp(5).toFloat();pad(5,5)
+        }
+        fun tab(title:String,image:String,fn:()->Unit){
+            val primary=image=="stock"
+            val tint=if(primary)wine else muted
+            nav.put(button(title,if(primary)peach else white,tint,fn).apply{
+                setCompoundDrawables(null,symbol(image,21,tint),null,null)
+                compoundDrawablePadding=dp(3)
+                textSize=12f;pad(1,5)
+            },1f)
+        }
+        tab(t("Stock","स्टॉक"),"stock"){scroll.smoothScrollTo(0,0)}
+        tab(t("Categories","श्रेणियाँ"),"categories"){categories()}
+        tab(t("Weights","वजन"),"tags"){manageTags()}
+        tab(t("Data","डेटा"),"data"){dataMenu()}
+        root.put(nav)
+        val hero=panel(true).apply{
+            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xff541327.toInt(),0xff8e2841.toInt(),0xff69162d.toInt())).apply{cornerRadius=dp(20).toFloat()}
+            clipToOutline=true
+        }
+        val left=panel().apply{setPadding(dp(16),dp(15),0,dp(14))}
+        left.put(label(t("STOCK OVERVIEW","स्टॉक विवरण"),11,gold,true).apply{letterSpacing=.12f})
+        val metrics=panel(true)
+        val count=panel()
+        val weight=panel()
+        count.put(label(t("Units","यूनिट"),12,white).icon("stock",gold,15))
+        weight.put(label(t("Weight","वजन"),12,white).icon("scale",gold,15))
+        fun amount()=serif("",26,white).apply{
+            setSingleLine()
+            setAutoSizeTextTypeUniformWithConfiguration(11,26,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            height=dp(40)
+        }
+        grand=amount();weightTotal=amount()
+        count.put(grand);weight.put(weightTotal)
+        metrics.put(count,0.95f);metrics.put(weight,1.35f,6)
+        left.put(metrics,gap=12)
+        update()
+        left.put(button(t("Copy summary","सारांश कॉपी करें"),gold){copy(stock.report(day.toString()))}
+            .icon("copy").apply{textSize=13f;minHeight=dp(39)},gap=5)
+        hero.put(left,1.22f)
+        val art=ImageView(this).apply{
+            setImageBitmap(plate)
+            drawable.setFilterBitmap(true)
+            scaleX=1.08f;scaleY=1.08f
+            scaleType=ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds=true
+        }
+        hero.addView(art,LinearLayout.LayoutParams(0,dp(144),1f))
         body.put(hero)
         val prev=day.minusDays(1)
         val last=load(prev)
         val summary=last?.sizes()?.total(hi) ?: t("No entry","कोई रिकॉर्ड नहीं")
-        body.put(button(t("Previous day","पिछला दिन")+"   ·   "+summary+"  ›",white){
+        body.put(button(t("Previous day","पिछला दिन")+"  ·  "+summary+"  ›",white){
             val report=last?.report(prev.toString()) ?: t("No saved entry","कोई रिकॉर्ड नहीं")
             dialog(date(prev)).setMessage(report).setPositiveButton(t("Open date","दिन खोलें")){_,_->openDate(prev)}
                 .setNeutralButton(t("Copy","कॉपी")){_,_->copy(report)}.show()
-        },gap=7)
+        }.icon("history").apply{textSize=13f;background=surface()},gap=7)
         val tools=panel(true)
-        tools.put(label(t("Inventory","स्टॉक सूची"),21,ink,true),1f)
-        tools.put(button(t("+ Item","+ उत्पाद"),wine,white){addItem()})
-        tools.put(button(t("+ Tag","+ टैग")){newTag()},gap=6)
+        inventoryHeading=tools
+        tools.put(serif(t("Inventory","स्टॉक सूची"),23),1f)
+        tools.put(button(t("+ Add item","+ उत्पाद जोड़ें"),wine,white){addItem()}.apply{pad(15,7)})
         body.put(tools,gap=14)
         val search=panel(true)
-        val field=input(t("Search stock…","खोजें…"),query).apply{background=bg(white);watch{query=it;drawCards()}}
+        val field=input(t("Search inventory","उत्पाद खोजें"),query).icon("search",muted).apply{
+            background=surface();textSize=14f;minHeight=dp(44)
+            watch{query=it;drawCards()}
+        }
         search.put(field,1f)
         val filters=listOf(t("All stock","सभी स्टॉक"),t("In stock","उपलब्ध"),t("Out of stock","खाली"))
         search.put(button(filters[filter]+" ▾",white){
@@ -183,12 +259,13 @@ class MainActivity: Activity() {
         val chips=panel(true)
         fun chip(c:Category?){
             chips.put(button(c?.title(hi) ?: t("All","सभी"),if(active===c) wine else white,if(active===c) white else wine){
-                active=c;render(true)
+                active=c;render(true);scroll.post{scroll.scrollTo(0,minOf(y,inventoryHeading.top))}
             },gap=4)
         }
         chip(null);stock.forEach{chip(it)}
         chips.put(button(t("+ Category","+ श्रेणी")){editName(null,null)},gap=5)
         body.put(HorizontalScrollView(this).apply{
+            isHorizontalScrollBarEnabled=false
             addView(chips)
             val index=stock.indexOf(active)+1
             post{scrollTo((chips.getChildAt(index)?.left ?: 0)-dp(40),0)}
@@ -207,28 +284,34 @@ class MainActivity: Activity() {
                 (filter==0 || i.sizes.any{(it.qty>0)==(filter==1)})}
             if(items.isEmpty() && (filter!=0 || query.isNotBlank())) continue
             val title=panel(true)
-            title.put(button(c.title(hi)+"  ✎",cream){editName(c,null)},1f)
+            title.addView(View(this).apply{background=bg(0xffd89a39.toInt(),3)},dp(4),dp(22))
+            title.put(serif(c.title(hi),19,wine).apply{setOnClickListener{editName(c,null)}},1f,7)
+            title.put(editButton(c.title(hi)){editName(c,null)}.apply{background=bg(cream)},gap=3)
             val ct=label(c.sizes.total(hi),13,muted,true)
-            title.put(ct);cards.put(title,gap=10)
+            title.put(ct,gap=4);cards.put(title,gap=8)
+            if(c.items.isEmpty()) cards.put(button(t("+ Add first item","+ पहला उत्पाद जोड़ें")){editName(c,null,true)})
             for(i in items){
-                val card=panel().apply{background=bg(white,16);pad(12,9)}
+                val card=panel().apply{background=surface();pad(12,6)}
                 val name=panel(true)
                 name.put(label(i.title(hi),18,ink,true),1f)
                 name.put(label(i.title(!hi),13,muted),1f,5)
-                name.put(button("✎",white){editName(c,i)})
+                name.put(editButton(i.title(hi)){editName(c,i)})
                 card.put(name)
                 val itotal=label(i.sizes.total(hi),13,wine,true)
                 for(v in i.sizes){
                     if(filter!=0 && (v.qty>0)!=(filter==1)) continue
+                    card.divider()
+                    val narrow=resources.configuration.screenWidthDp<365 || resources.configuration.fontScale>1.15
                     val line=panel(true)
-                    val details=panel()
+                    val details=panel(narrow)
                     details.put(label(v.label,14,ink,true))
                     val mass=label(format(v.total),12,muted)
-                    details.put(mass)
-                    if('(' in v.label) details.put(label(v.label.substringAfter('(').dropLast(1)+t("/box","/बॉक्स"),11,wine,true))
-                    line.put(details,1f)
+                    details.put(mass,if(narrow)1f else 0f,if(narrow)14 else 0)
+                    if('(' in v.label) details.put(label(v.label.substringAfter('(').dropLast(1)+t("/box","/बॉक्स"),11,wine,true).apply{background=bg(peach,6);pad(4,1);gravity=Gravity.CENTER})
+                    if(narrow) card.put(details,gap=5) else line.put(details,1f)
                     val qty=input("",v.qty.toString()).apply{
                         gravity=Gravity.CENTER;pad(1,8);inputType=InputType.TYPE_CLASS_NUMBER
+                        background=bg(cream,9);setTypeface(Typeface.DEFAULT_BOLD)
                         filters=arrayOf(InputFilter.LengthFilter(7));setSelectAllOnFocus(true)
                         contentDescription=i.title(hi)+" "+v.label
                         setOnFocusChangeListener{_,focused->if(!focused && text.isEmpty())setText("0")}
@@ -239,23 +322,78 @@ class MainActivity: Activity() {
                         update();save()
                     }
                     fun step(s:String,n:Int){
-                        line.put(button(s){qty.setText((v.qty+n).coerceIn(0,9999999).toString());qty.setSelection(qty.length())}.apply{pad(4,6);minimumWidth=dp(34)},gap=3)
+                        line.put(button(s){qty.setText((v.qty+n).coerceIn(0,9999999).toString());qty.setSelection(qty.length())}.apply{
+                            pad(4,6);minimumWidth=dp(39);minHeight=dp(44)
+                            contentDescription=i.title(hi)+" "+v.label+" "+s
+                            if(n==1 || n== -1)textSize=18f
+                        },if(narrow)1f else 0f,3)
                     }
                     step("−",-1)
-                    line.addView(qty,LinearLayout.LayoutParams(dp(54),-2).apply{leftMargin=dp(3)})
+                    line.addView(qty,LinearLayout.LayoutParams(dp(if(narrow)68 else 54),-2).apply{leftMargin=dp(3)})
                     step("+",1);step("+5",5);step("+10",10)
                     card.put(line,gap=8)
                 }
+                card.divider()
                 val foot=panel(true)
                 foot.put(button(t("+ Weight","+ वजन"),white){weights(i)})
                 foot.put(itotal.apply{gravity=Gravity.END},1f)
                 card.put(foot,gap=5);cards.put(card,gap=7)
             }
         }
-        if(cards.childCount==0) cards.put(label(t("No items","कोई उत्पाद नहीं")).apply{pad(20)})
+        if(cards.childCount==0) cards.put(button(t("No items · Clear filters","कोई उत्पाद नहीं · फ़िल्टर हटाएँ"),white){
+            filter=0;query="";active=null;render()
+        },gap=10)
+    }
+    private fun manager(title:String,build:(LinearLayout,AlertDialog)->Unit){
+        val content=panel().apply{pad(12,8)}
+        val d=AlertDialog.Builder(this).setTitle(title)
+            .setView(ScrollView(this).apply{addView(content)})
+            .setNegativeButton(t("Close","बंद करें"),null).create()
+        build(content,d)
+        d.show();roundedDialog(d)
+    }
+    private fun categories()=manager(t("Categories","श्रेणियाँ")){content,d->
+        content.put(button(t("+ Add category","+ श्रेणी जोड़ें"),wine,white){d.dismiss();editName(null,null)})
+        stock.forEach{c->
+            val row=panel(true)
+            val summary=panel().apply{
+                pad(6,7)
+                put(label(c.title(hi),17,ink,true))
+                put(label(c.items.size.toString()+t(if(c.items.size==1)" item · " else " items · "," उत्पाद · ")+c.sizes.total(hi),12,muted),gap=3)
+                setOnClickListener{
+                    d.dismiss();active=c;filter=0;query="";render()
+                    scroll.post{scroll.scrollTo(0,inventoryHeading.top)}
+                }
+            }
+            row.put(summary,1f)
+            row.put(button("+"){d.dismiss();editName(c,null,true)}.apply{
+                textSize=20f;contentDescription=t("Add item to ","उत्पाद जोड़ें ")+c.title(hi)
+            })
+            row.put(editButton(c.title(hi)){d.dismiss();editName(c,null)})
+            content.divider();content.put(row)
+        }
+    }
+    private fun manageTags()=manager(t("Weight tags","वजन टैग")){content,d->
+        content.put(button(t("+ New weight tag","+ नया वजन टैग"),wine,white){d.dismiss();newTag()})
+        content.put(label(t("Custom tags","अपने टैग"),15,ink,true),gap=16)
+        if(tags.isEmpty()) content.put(label(t("Add a size once to reuse it on every item.","हर उत्पाद के लिए नया वजन एक बार जोड़ें।"),14,muted),gap=8)
+        for(tag in tags){
+            val row=panel(true)
+            row.put(label(tag,15,wine,true),1f)
+            row.put(button(t("Remove","हटाएँ"),cream){
+                confirm(t("Remove tag only? Stock will stay unchanged.","केवल टैग हटाएँ? स्टॉक नहीं बदलेगा।")+" "+tag){
+                    tags.remove(tag);prefs.edit().putStringSet("tags",tags.toSet()).apply()
+                    d.dismiss()
+                }
+            })
+            content.put(row,gap=6)
+        }
+        content.put(label(t("Standard sizes","मानक वजन"),15,ink,true),gap=16)
+        content.put(label(presets.joinToString("   ·   "),14,muted).apply{setLineSpacing(dp(6).toFloat(),1f)},gap=8)
     }
     private fun addItem(){
-        if(stock.isEmpty()) editName(null,null)
+        if(active!=null) editName(active,null,true)
+        else if(stock.isEmpty()) editName(null,null)
         else choose(t("Select category","श्रेणी चुनें"),stock.map{c->c.title(hi) to {editName(c,null,true)}}+
             (t("+ Category","+ श्रेणी") to {editName(null,null)}))
     }
@@ -265,6 +403,14 @@ class MainActivity: Activity() {
         val en=input("English name",obj?.en.orEmpty())
         val hindi=input("हिन्दी नाम",obj?.hi.orEmpty())
         body.put(en);body.put(hindi,gap=8)
+        val destinations=stock.toList()
+        val destination=Spinner(this)
+        if(i!=null){
+            body.put(label(t("Category","श्रेणी"),14,muted,true),gap=12)
+            destination.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,destinations.map{it.title(hi)})
+            destination.setSelection(destinations.indexOf(c))
+            body.put(destination)
+        }
         val selected=mutableListOf<CheckBox>()
         val custom=input("75g, 1.5kg, 250g (5kg)")
         if(newItem) tagPicker(body,selected,custom,null)
@@ -276,7 +422,8 @@ class MainActivity: Activity() {
         editor(title,body){
             val a=clean(en.text.toString())
             val b=clean(hindi.text.toString())
-            val siblings:List<Named> = if(i!=null || newItem) c!!.items else stock
+            val dest=if(i==null)c else destinations[destination.selectedItemPosition]
+            val siblings:List<Named> = if(i!=null || newItem) dest!!.items else stock
             require(siblings.none{it!==obj && it.en.equals(a,true)}){"Already exists / पहले से है"}
             when {
                 newItem -> {
@@ -284,10 +431,17 @@ class MainActivity: Activity() {
                     addSizes(item,selected,custom)
                     c!!.items.add(item);active=c
                 }
-                obj!=null -> {obj.en=a;obj.hi=b}
+                obj!=null -> {
+                    obj.en=a;obj.hi=b
+                    if(i!=null && dest!==c){c!!.items.remove(i);dest!!.items.add(i);active=dest}
+                }
                 else -> {val cat=Category(a,b);stock.add(cat);active=cat}
             }
             changed()
+            if(newItem || obj==null || dest!==c) scroll.post{
+                val last=cards.getChildAt(cards.childCount-1)
+                scroll.smoothScrollTo(0,cards.top+(last?.top ?: 0))
+            }
         }
         if(obj!=null){
             if(i!=null) for(v in i.sizes){
