@@ -1,19 +1,35 @@
-# Agarwal Gajak Inventory
+# Agarwal Gajak Inventory 2.0
 
-Open index.html in a current browser or serve it over HTTPS. The single HTML file includes all styles, script and artwork. No server, sign-in or network is required for inventory operations. Use a consistent browser and URL. Browsers can restrict storage for local files or private windows. Android uses its own separate local storage.
+A native Kotlin app for Android 8 or later and a standalone browser edition in index.html. Both run offline and store stock separately on each device. Use CSV for a single day or JSON for all days when transferring between editions.
 
-Opening stock includes 7 categories, 18 items and 35 variants with 336 units weighing 234.28 kg. One 200g (3kg) unit counts as a 3 kg carton. Counts are integers from 0 through 9,999,999. Pack and carton weights use whole grams from 1 g through 1,000 kg.
+## Daily stock
 
-- Swipe the category bar to reach **+ Category**. Pencil icons edit names or delete records. Use **+ Weight** to add sizes.
-- Use **Data** to back up JSON before clearing storage, changing devices or uninstalling. A JSON restore replaces the entire inventory and language preference. Stock is local to each installation. Avoid simultaneous edits in multiple tabs.
-- CSV uses UTF-8 with a BOM. Download the template for headers. Use both names and a quantity for each variant. Unit grams can be blank or must agree with the label. Total kg is recalculated. Matching uses trimmed case-insensitive English names and normalized weight labels. Merge overwrites matching counts and preserves existing names. Replace removes absent entries. Import files must be under 5 MB.
-- Search and filters affect visible rows. Totals and Copy Summary cover the complete inventory. The report omits zero stock.
-- The initial stock is embedded in the source. Keep repository visibility appropriate for this information.
+- The date picker, arrows and Today switch the working date. Check this date before entering stock or importing a file.
+- A new date starts at zero with seven categories, 18 items and 35 weights or your latest edited catalog. The catalog contains no counts. Saved days keep their own copies. A date you only view has no saved entry.
+- Previous day shows the calendar day immediately before the selected date. Tap it for the bilingual report. Copy summary copies the selected date for WhatsApp.
+- Empty day asks for confirmation, then resets counts on that date. Products and weights remain.
+- Use + Tag to save reusable weights across dates. Custom weights entered on items also become tags. One 200g (3kg) unit counts as a 3 kg carton.
+- Choose + Item and select a category. Pencil buttons edit names and remove records. + Weight adds sizes.
 
-## Android
+## Import and backup
 
-Use Android 8+ with an updated Android System WebView. The Android wrapper uses the system document picker and requires no network or storage permissions. Build on Linux with JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME, KEYSTORE (absolute path to your private single-key keystore) and KS_PASS (keystore and key password) in your environment. Run `bash android/build.sh`. The output is Agarwal-Gajak.apk. Keep signing credentials private and reuse the same key with a higher versionCode for updates.
+Before updating version 1, use Data to export a JSON backup if you want to keep any edits. Version 2 uses new storage. Select the correct day and choose Data → Restore JSON for an older single-stock backup, or Data → Import CSV for your stock file. Version 2 JSON backups include all dates, catalog and custom tags. Restoring one replaces all saved dates after confirmation.
 
-## Checks
+CSV uses UTF-8 with a BOM. Download a sample for the eight headers. Total kg is recalculated from label and count. Merge updates quantities matched by English category, English item and normalized label. Replace changes the selected date. Both update the default catalog for unsaved dates. Export backups regularly, especially before clearing app data or uninstalling.
 
-Install Python Playwright and Chromium, then run `python test_inventory.py`. The test serves the HTML through an intercepted request and uses a fresh browser profile. Before deployment, check the file picker, clipboard, persistence and Hindi input on the intended Android device.
+## Native build
+
+The Android app uses native views, app-private preferences and Android's document picker. It has no WebView, backend or network permission. Source is in android/MainActivity.kt and android/Inventory.kt.
+
+On Linux use JDK 17 or 21, Kotlin 1.9.24, zip, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME and KOTLIN_HOME to the respective installations. Set KEYSTORE to an absolute path for a private single-key keystore, and KS_PASS to its password (same for the key). Run `bash android/build.sh`. Output is Agarwal-Gajak.apk. Keep signing credentials outside Git. Updates need a higher version code and the same key.
+
+## Verification
+
+Run the Kotlin inventory checks from the repository root with a local org.json JSON-java jar in JSON_JAR. Optionally pass the original 336-unit CSV as the final argument to the second command to verify the totals.
+
+```sh
+kotlinc android/Inventory.kt android/test/InventoryTest.kt -cp "$JSON_JAR" -d build.tests.jar
+kotlin -cp "build.tests.jar:$JSON_JAR" InventoryTestKt
+```
+
+For the browser edition install Python Playwright and Chromium and run `python test_inventory.py`. The test uses an intercepted localhost request in a fresh browser profile. Test installation, document selection, persistence and clipboard on the intended Android device before relying on it for stock entry.

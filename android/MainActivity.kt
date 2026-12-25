@@ -1,0 +1,449 @@
+package `in`.agarwalgajak.stock
+
+import android.app.*
+import android.content.*
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.*
+import android.view.*
+import android.widget.*
+import org.json.*
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.io.ByteArrayOutputStream
+
+class MainActivity: Activity() {
+    private val prefs by lazy { getSharedPreferences("daily", MODE_PRIVATE) }
+    private var day=LocalDate.now()
+    private var hi=false
+    private var active:Category?=null
+    private var query=""
+    private var filter=0
+    private var stock:Stock=mutableListOf()
+    private val tags=linkedSetOf<String>()
+    private lateinit var cards:LinearLayout
+    private lateinit var scroll:ScrollView
+    private lateinit var grand:TextView
+    private val wine=Color.rgb(115,26,50)
+    private val peach=Color.rgb(252,239,233)
+    private val cream=Color.rgb(250,248,243)
+    private val ink=Color.rgb(49,34,37)
+    private val muted=Color.rgb(102,87,83)
+    private val gold=Color.rgb(255,220,149)
+    private val white=Color.WHITE
+    private fun t(en:String,h:String)=if(hi) h else en
+    private fun dp(x:Int)=(x*resources.displayMetrics.density+0.5f).toInt()
+    private fun View.pad(x:Int,y:Int=x)=setPadding(dp(x),dp(y),dp(x),dp(y))
+    private fun bg(c:Int,r:Int=12)=GradientDrawable().apply{setColor(c);cornerRadius=dp(r).toFloat()}
+    private fun panel(horizontal:Boolean=false)=LinearLayout(this).apply{
+        orientation=if(horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        gravity=Gravity.CENTER_VERTICAL
+    }
+    private fun LinearLayout.put(v:View,w:Float=0f,gap:Int=0){
+        val row=orientation==LinearLayout.HORIZONTAL
+        val width=if(!row) -1 else if(w>0) 0 else -2
+        addView(v,LinearLayout.LayoutParams(width,if(!row && w>0) 0 else -2,w).apply{
+            if(row) leftMargin=dp(gap) else topMargin=dp(gap)
+        })
+    }
+    private fun label(s:String,size:Int=15,color:Int=ink,bold:Boolean=false)=TextView(this).apply{
+        text=s;textSize=size.toFloat();setTextColor(color)
+        if(bold) setTypeface(Typeface.DEFAULT_BOLD)
+    }
+    private fun button(s:String,c:Int=peach,fg:Int=wine,action:()->Unit)=label(s,14,fg,true).apply{
+        gravity=Gravity.CENTER;pad(9,7);minHeight=dp(42);minimumWidth=dp(38)
+        background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22000000),bg(c),null)
+        isFocusable=true
+        setOnClickListener{action()}
+    }
+    private fun input(h:String,s:String="")=EditText(this).apply{
+        hint=h;setText(s);setSingleLine();setTextColor(ink);textSize=16f
+        setHintTextColor(muted);background=bg(cream);pad(11,10)
+    }
+    private fun EditText.watch(fn:(String)->Unit)=addTextChangedListener(object:TextWatcher{
+        override fun afterTextChanged(e:Editable?){fn(e.toString())}
+        override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
+        override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
+    })
+    private fun toast(msg:String)=Toast.makeText(this,msg,Toast.LENGTH_SHORT).show()
+    private fun dialog(title:String)=AlertDialog.Builder(this).setTitle(title).setNegativeButton(t("Cancel","रद्द करें"),null)
+    private fun confirm(msg:String,fn:()->Unit){
+        dialog(msg).setPositiveButton(t("Confirm","पुष्टि करें")){_,_->fn()}.show()
+    }
+    private fun choose(title:String,options:List<Pair<String,()->Unit>>){
+        dialog(title).setItems(options.map{it.first}.toTypedArray()){_,n->options[n].second()}.show()
+    }
+    private fun editor(title:String,body:LinearLayout,save:()->Unit){
+        body.pad(18,9)
+        val d=dialog(title).setView(ScrollView(this).apply{addView(body)}).setPositiveButton(t("Save","सेव करें"),null).show()
+        body.tag=d
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            try{save();d.dismiss()}catch(e:Exception){toast(e.message.orEmpty())}
+        }
+    }
+    private fun load(d:LocalDate):Stock?=prefs.getString("day:$d",null)?.let{decode(JSONArray(it))}
+    private fun openDate(d:LocalDate){
+        day=d
+        stock=load(d) ?: prefs.getString("catalog",null)?.let{decode(JSONArray(it))}
+            ?: assets.open("catalog.csv").bufferedReader().use{readCsv(it.readText())}
+        active=null;filter=0;query=""
+        render()
+    }
+    private fun save(catalog:Boolean=false){
+        val edit=prefs.edit().putString("day:$day",stock.encode().toString())
+        if(catalog) edit.putString("catalog",stock.encode(true).toString())
+        edit.apply()
+    }
+    private fun changed(){
+        save(true);filter=0;query="";render(true)
+    }
+    private fun date(d:LocalDate)=d.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy",if(hi) Locale("hi","IN") else Locale.ENGLISH))
+    private fun copy(s:String){
+        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Stock",s))
+        toast(t("Summary copied","सारांश कॉपी हुआ"))
+    }
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        hi=prefs.getBoolean("hi",false)
+        tags.addAll(prefs.getStringSet("tags",emptySet()).orEmpty().sorted())
+        window.statusBarColor=wine
+        window.navigationBarColor=wine
+        openDate(state?.getString("day")?.let{LocalDate.parse(it)} ?: LocalDate.now())
+        if(!prefs.contains("started")){
+            prefs.edit().putBoolean("started",true).apply()
+            val info=packageManager.getPackageInfo(packageName,0)
+            if(info.lastUpdateTime>info.firstInstallTime) dialog("Agarwal Gajak • 2.0")
+                .setMessage("Each date starts at zero. Restore your previous JSON backup on the correct date from Data.\n\nहर दिन स्टॉक शून्य से शुरू होता है। सही तारीख चुनकर डेटा से पुराना JSON बैकअप लाएँ।")
+                .setPositiveButton("OK",null).show()
+        }
+    }
+    override fun onSaveInstanceState(out:Bundle){out.putString("day",day.toString());super.onSaveInstanceState(out)}
+    private fun update(){
+        val v=stock.sizes()
+        grand.text="${v.sumOf{it.qty.toLong()}} "+t("units","यूनिट")+"    ·    "+kg(v.sumOf{it.total})+" kg"
+    }
+    private fun render(keep:Boolean=false){
+        val y=if(keep && ::scroll.isInitialized) scroll.scrollY else 0
+        val root=panel()
+        root.setBackgroundColor(cream)
+        if(android.os.Build.VERSION.SDK_INT>=35) root.setOnApplyWindowInsetsListener{v,insets->
+            val b=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            v.setPadding(b.left,b.top,b.right,b.bottom);insets
+        }
+        val head=panel().apply{setBackgroundColor(white);pad(12,6);isFocusableInTouchMode=true}
+        val bar=panel(true)
+        bar.put(label("Agarwal Gajak",21,wine,true).apply{typeface=Typeface.create("serif",Typeface.BOLD)},1f)
+        bar.put(button(t("हिन्दी","English"),white){hi=!hi;prefs.edit().putBoolean("hi",hi).apply();render(true)})
+        bar.put(button(t("Data ▾","डेटा ▾")){dataMenu()},gap=3)
+        head.put(bar)
+        val days=panel(true)
+        days.put(button("‹",cream){openDate(day.minusDays(1))})
+        days.put(button(date(day)+" ▾",white){
+            DatePickerDialog(this,{_,a,b,c->openDate(LocalDate.of(a,b+1,c))},day.year,day.monthValue-1,day.dayOfMonth).show()
+        },1f)
+        days.put(button("›",cream){openDate(day.plusDays(1))})
+        days.put(button(t("Today","आज"),white){openDate(LocalDate.now())},gap=3)
+        head.put(days,gap=4)
+        root.put(head)
+        val body=panel().apply{pad(12,10)}
+        scroll=ScrollView(this).apply{addView(body)}
+        root.put(scroll,1f)
+        val hero=panel().apply{background=bg(wine,18);pad(16,14)}
+        hero.put(label(t("DAILY STOCK","दैनिक स्टॉक"),12,gold,true).apply{letterSpacing=.13f})
+        grand=label("",25,white,true)
+        hero.put(grand,gap=5);update()
+        val actions=panel(true)
+        actions.put(button(t("Copy summary","सारांश कॉपी करें"),gold){copy(stock.report(day.toString()))},1f)
+        actions.put(button(t("Empty day","दिन खाली करें"),0xff90374c.toInt(),white){reset()},1f,8)
+        hero.put(actions,gap=13)
+        body.put(hero)
+        val prev=day.minusDays(1)
+        val last=load(prev)
+        val summary=last?.sizes()?.total(hi) ?: t("No entry","कोई रिकॉर्ड नहीं")
+        body.put(button(t("Previous day","पिछला दिन")+"   ·   "+summary+"  ›",white){
+            val report=last?.report(prev.toString()) ?: t("No saved entry","कोई रिकॉर्ड नहीं")
+            dialog(date(prev)).setMessage(report).setPositiveButton(t("Open date","दिन खोलें")){_,_->openDate(prev)}
+                .setNeutralButton(t("Copy","कॉपी")){_,_->copy(report)}.show()
+        },gap=7)
+        val tools=panel(true)
+        tools.put(label(t("Inventory","स्टॉक सूची"),21,ink,true),1f)
+        tools.put(button(t("+ Item","+ उत्पाद"),wine,white){addItem()})
+        tools.put(button(t("+ Tag","+ टैग")){newTag()},gap=6)
+        body.put(tools,gap=14)
+        val search=panel(true)
+        val field=input(t("Search stock…","खोजें…"),query).apply{background=bg(white);watch{query=it;drawCards()}}
+        search.put(field,1f)
+        val filters=listOf(t("All stock","सभी स्टॉक"),t("In stock","उपलब्ध"),t("Out of stock","खाली"))
+        search.put(button(filters[filter]+" ▾",white){
+            choose(t("Filter","फ़िल्टर"),filters.mapIndexed{n,f->f to {filter=n;render(true)}})
+        },gap=6)
+        body.put(search,gap=8)
+        val chips=panel(true)
+        fun chip(c:Category?){
+            chips.put(button(c?.title(hi) ?: t("All","सभी"),if(active===c) wine else white,if(active===c) white else wine){
+                active=c;render(true)
+            },gap=4)
+        }
+        chip(null);stock.forEach{chip(it)}
+        chips.put(button(t("+ Category","+ श्रेणी")){editName(null,null)},gap=5)
+        body.put(HorizontalScrollView(this).apply{
+            addView(chips)
+            val index=stock.indexOf(active)+1
+            post{scrollTo((chips.getChildAt(index)?.left ?: 0)-dp(40),0)}
+        },gap=9)
+        cards=panel();body.put(cards)
+        drawCards()
+        setContentView(root)
+        head.requestFocus()
+        scroll.post {scroll.scrollTo(0,y)}
+    }
+    private fun drawCards(){
+        cards.removeAllViews()
+        for(c in stock){
+            if(active!=null && active!==c) continue
+            val items=c.items.filter{i->listOf(c.en,c.hi,i.en,i.hi).any{it.contains(query.trim(),true)} &&
+                (filter==0 || i.sizes.any{(it.qty>0)==(filter==1)})}
+            if(items.isEmpty() && (filter!=0 || query.isNotBlank())) continue
+            val title=panel(true)
+            title.put(button(c.title(hi)+"  ✎",cream){editName(c,null)},1f)
+            val ct=label(c.sizes.total(hi),13,muted,true)
+            title.put(ct);cards.put(title,gap=10)
+            for(i in items){
+                val card=panel().apply{background=bg(white,16);pad(12,9)}
+                val name=panel(true)
+                name.put(label(i.title(hi),18,ink,true),1f)
+                name.put(label(i.title(!hi),13,muted),1f,5)
+                name.put(button("✎",white){editName(c,i)})
+                card.put(name)
+                val itotal=label(i.sizes.total(hi),13,wine,true)
+                for(v in i.sizes){
+                    if(filter!=0 && (v.qty>0)!=(filter==1)) continue
+                    val line=panel(true)
+                    val details=panel()
+                    details.put(label(v.label,14,ink,true))
+                    val mass=label(format(v.total),12,muted)
+                    details.put(mass)
+                    if('(' in v.label) details.put(label(v.label.substringAfter('(').dropLast(1)+t("/box","/बॉक्स"),11,wine,true))
+                    line.put(details,1f)
+                    val qty=input("",v.qty.toString()).apply{
+                        gravity=Gravity.CENTER;pad(1,8);inputType=InputType.TYPE_CLASS_NUMBER
+                        filters=arrayOf(InputFilter.LengthFilter(7));setSelectAllOnFocus(true)
+                        contentDescription=i.title(hi)+" "+v.label
+                        setOnFocusChangeListener{_,focused->if(!focused && text.isEmpty())setText("0")}
+                    }
+                    qty.watch{
+                        v.qty=it.toIntOrNull() ?: 0
+                        mass.text=format(v.total);ct.text=c.sizes.total(hi);itotal.text=i.sizes.total(hi)
+                        update();save()
+                    }
+                    fun step(s:String,n:Int){
+                        line.put(button(s){qty.setText((v.qty+n).coerceIn(0,9999999).toString());qty.setSelection(qty.length())}.apply{pad(4,6);minimumWidth=dp(34)},gap=3)
+                    }
+                    step("−",-1)
+                    line.addView(qty,LinearLayout.LayoutParams(dp(54),-2).apply{leftMargin=dp(3)})
+                    step("+",1);step("+5",5);step("+10",10)
+                    card.put(line,gap=8)
+                }
+                val foot=panel(true)
+                foot.put(button(t("+ Weight","+ वजन"),white){weights(i)})
+                foot.put(itotal.apply{gravity=Gravity.END},1f)
+                card.put(foot,gap=5);cards.put(card,gap=7)
+            }
+        }
+        if(cards.childCount==0) cards.put(label(t("No items","कोई उत्पाद नहीं")).apply{pad(20)})
+    }
+    private fun addItem(){
+        if(stock.isEmpty()) editName(null,null)
+        else choose(t("Select category","श्रेणी चुनें"),stock.map{c->c.title(hi) to {editName(c,null,true)}}+
+            (t("+ Category","+ श्रेणी") to {editName(null,null)}))
+    }
+    private fun editName(c:Category?,i:Item?,newItem:Boolean=false){
+        val obj:Named?=if(newItem) null else i ?: c
+        val body=panel()
+        val en=input("English name",obj?.en.orEmpty())
+        val hindi=input("हिन्दी नाम",obj?.hi.orEmpty())
+        body.put(en);body.put(hindi,gap=8)
+        val selected=mutableListOf<CheckBox>()
+        val custom=input("75g, 1.5kg, 250g (5kg)")
+        if(newItem) tagPicker(body,selected,custom,null)
+        val title=when {
+            newItem -> c!!.title(hi)+" • "+t("Add item","उत्पाद जोड़ें")
+            obj==null -> t("Add category","श्रेणी जोड़ें")
+            else -> t("Edit","बदलें")
+        }
+        editor(title,body){
+            val a=clean(en.text.toString())
+            val b=clean(hindi.text.toString())
+            val siblings:List<Named> = if(i!=null || newItem) c!!.items else stock
+            require(siblings.none{it!==obj && it.en.equals(a,true)}){"Already exists / पहले से है"}
+            when {
+                newItem -> {
+                    val item=Item(a,b)
+                    addSizes(item,selected,custom)
+                    c!!.items.add(item);active=c
+                }
+                obj!=null -> {obj.en=a;obj.hi=b}
+                else -> {val cat=Category(a,b);stock.add(cat);active=cat}
+            }
+            changed()
+        }
+        if(obj!=null){
+            if(i!=null) for(v in i.sizes){
+                body.put(button(t("Remove ","हटाएँ ")+v.label,cream){
+                    confirm("$day • ${obj.en} • ${v.label} × ${v.qty} ?"){
+                        i.sizes.remove(v);changed();closeEditor(body)
+                    }
+                },gap=6)
+            }
+            body.put(button(t("Delete ","हटाएँ ")+obj.title(hi)){
+                confirm(t("Delete with stock?","स्टॉक सहित हटाएँ?")+" $day • "+obj.title(hi)){
+                    if(i!=null) c!!.items.remove(i) else {stock.remove(c);active=null}
+                    changed();closeEditor(body)
+                }
+            },gap=10)
+        }
+    }
+    private fun closeEditor(body:View){(body.tag as? Dialog)?.dismiss()}
+    private fun remember(s:String){
+        if(s !in presets) tags.add(s)
+        prefs.edit().putStringSet("tags",tags.toSet()).apply()
+    }
+    private fun newTag(){
+        val body=panel()
+        val field=input("75g, 1.5kg, 250g (5kg)")
+        body.put(label(t("Available for every item and date","हर उत्पाद और दिन के लिए उपलब्ध"),14,muted))
+        body.put(field,gap=8)
+        if(tags.isNotEmpty()) body.put(label(tags.joinToString("   ·   ")),gap=10)
+        editor(t("New weight tag","नया वजन टैग"),body){
+            val s=parseWeight(field.text.toString()).first
+            require(s !in tags && s !in presets){"Already exists / पहले से है"}
+            remember(s);toast("✓ $s")
+        }
+    }
+    private fun tagPicker(body:LinearLayout,checks:MutableList<CheckBox>,custom:EditText,i:Item?){
+        body.put(label(t("Select weights","वजन चुनें"),16,wine,true),gap=10)
+        body.put(custom,gap=7)
+        for(pair in (tags+presets).chunked(2)){
+            val row=panel(true)
+            for(s in pair){
+                val box=CheckBox(this).apply{text=s;isEnabled=i?.sizes?.none{it.label==s} ?: true}
+                checks.add(box);row.put(box,1f)
+            }
+            body.put(row)
+        }
+    }
+    private fun addSizes(i:Item,checks:List<CheckBox>,custom:EditText){
+        val list=checks.filter{it.isChecked}.map{it.text.toString()}.toMutableList()
+        val extra=custom.text.toString().trim().takeIf{it.isNotEmpty()}?.let{parseWeight(it).first}
+        if(extra!=null) list.add(extra)
+        require(list.isNotEmpty()){t("Choose a weight","वजन चुनें")}
+        require(list.distinct().size==list.size && i.sizes.none{it.label in list}){"Duplicate weight / वजन पहले से है"}
+        if(extra!=null) remember(extra)
+        list.forEach{i.sizes.add(Variant(it))}
+    }
+    private fun weights(i:Item){
+        val body=panel()
+        val custom=input("75g, 1.5kg, 250g (5kg)")
+        val selected=mutableListOf<CheckBox>()
+        tagPicker(body,selected,custom,i)
+        editor(i.title(hi),body){addSizes(i,selected,custom);changed()}
+    }
+    private fun reset(){
+        confirm(t("Set all quantities to zero for ","सभी मात्राएँ शून्य करें • ")+date(day)+"?"){
+            stock.sizes().forEach{it.qty=0};save();filter=0;render(true)
+        }
+    }
+    private fun dataMenu(){
+        choose(t("Data","डेटा")+" • $day",listOf(
+            t("Import CSV","CSV इम्पोर्ट") to {pick(1)},
+            t("Export CSV • all","CSV • सभी") to {export("gajak_stock_$day.csv",stock.csv())},
+            t("Export CSV • in stock","CSV • उपलब्ध") to {export("gajak_in_stock_$day.csv",stock.csv(true))},
+            t("Sample CSV","CSV नमूना") to {export("sample.csv",stock.csv().lines().take(3).joinToString("\r\n"))},
+            t("Back up all days • JSON","सभी दिन • JSON बैकअप") to {export("gajak_backup_$day.json",backup())},
+            t("Restore JSON","JSON वापस लाएँ") to {pick(2)},
+            t("Add category","श्रेणी जोड़ें") to {editName(null,null)},
+            t("Add weight tag","वजन टैग जोड़ें") to {newTag()},
+            t("Reset day to zero","दिन शून्य करें") to {reset()}
+        ))
+    }
+    private fun backup():String{
+        val dates=JSONObject()
+        for((k,v) in prefs.all) if(k.startsWith("day:")) dates.put(k.drop(4),JSONArray(v as String))
+        dates.put(day.toString(),stock.encode())
+        val catalog=prefs.getString("catalog",null)?.let{JSONArray(it)} ?: stock.encode(true)
+        return JSONObject().put("days",dates).put("tags",JSONArray(tags.toList())).put("catalog",catalog).put("hi",hi).toString()
+    }
+    private fun pick(code:Int){
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),code)
+    }
+    private fun export(name:String,data:String){
+        cacheDir.resolve("export").writeText(data)
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(if(name.endsWith("csv")) "text/csv" else "application/json").putExtra(Intent.EXTRA_TITLE,name),3)
+    }
+    override fun onActivityResult(code:Int,result:Int,intent:Intent?){
+        super.onActivityResult(code,result,intent)
+        val uri=intent?.data ?: return
+        if(result!=RESULT_OK || uri.scheme!="content") return
+        Thread {
+            try {
+                if(code==3){
+                    requireNotNull(contentResolver.openOutputStream(uri,"wt")).use{out->cacheDir.resolve("export").inputStream().use{it.copyTo(out)}}
+                    runOnUiThread{toast(t("Exported","सेव हुआ"))}
+                } else {
+                    val text=requireNotNull(contentResolver.openInputStream(uri)).use{stream->
+                        val buf=ByteArray(8192)
+                        val out=ByteArrayOutputStream()
+                        while(true){
+                            val n=stream.read(buf)
+                            if(n<0)break
+                            require(out.size()+n<=20_000_000){"20 MB"}
+                            out.write(buf,0,n)
+                        }
+                        out.toString("UTF-8").removePrefix("\uFEFF")
+                    }
+                    val json=if(code==2) JSONObject(text) else null
+                    if(json!=null && json.has("days")) restore(json)
+                    else {
+                        val incoming=if(json==null) readCsv(text) else decode(json.getJSONArray("stock"))
+                        runOnUiThread{preview(incoming)}
+                    }
+                }
+            }catch(e:Exception){runOnUiThread{dialog(t("File error","फ़ाइल त्रुटि")).setMessage(e.message).show()}}
+        }.start()
+    }
+    private fun preview(incoming:Stock){
+        val target=day
+        val info="$target\n${incoming.size} "+t("categories","श्रेणी")+" · ${incoming.sumOf{it.items.size}} "+t("items","उत्पाद")+"\n"+incoming.sizes().total(hi)
+        fun applyImport(replace:Boolean){
+            if(day!=target) return
+            if(replace) stock=incoming else stock.merge(incoming)
+            active=null;changed()
+        }
+        dialog(t("Preview","पूर्वावलोकन")).setMessage(info)
+            .setNeutralButton(t("Replace day","दिन बदलें")){_,_->confirm(t("Replace stock on ","स्टॉक बदलें • ")+target+"?"){applyImport(true)}}
+            .setPositiveButton(t("Merge","मिलाएँ")){_,_->applyImport(false)}.show()
+    }
+    private fun restore(json:JSONObject){
+        val dates=json.getJSONObject("days")
+        val verified=dates.keys().asSequence().associate { key ->
+            LocalDate.parse(key) to decode(dates.getJSONArray(key)).encode().toString()
+        }
+        require(verified.isNotEmpty())
+        val catalog=decode(json.getJSONArray("catalog")).encode(true).toString()
+        val arr=json.getJSONArray("tags")
+        val saved=(0 until arr.length()).map{parseWeight(arr.getString(it)).first}.toSet()
+        runOnUiThread{
+            confirm(t("Replace ALL saved dates? Backup days: ","सभी दिन बदलें? बैकअप में दिन: ")+verified.size){
+                val edit=prefs.edit().clear().putBoolean("started",true).putString("catalog",catalog).putStringSet("tags",saved)
+                verified.forEach{(d,data)->edit.putString("day:$d",data)}
+                hi=json.optBoolean("hi",false)
+                edit.putBoolean("hi",hi).apply()
+                tags.clear();tags.addAll(saved)
+                openDate(if(day in verified) day else verified.keys.maxOrNull()!!)
+            }
+        }
+    }
+}

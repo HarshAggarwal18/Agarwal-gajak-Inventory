@@ -4,3 +4,5 @@ build.*/
 *.keystore
 *.p12
 *.pass
+
+build.*.jar

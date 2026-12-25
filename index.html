@@ -720,6 +720,40 @@
         gap: 4px;
       }
     }
+    #dates,
+    #daytools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 15px 0;
+    }
+    #dates input {
+      flex: 1;
+      max-width: 230px;
+    }
+    #dates button,
+    #daytools button {
+      padding: 9px;
+      color: var(--red);
+    }
+    #daytools button:first-child {
+      flex: 1;
+    }
+    #hero {
+      margin: 0;
+    }
+    @media (max-width: 550px) {
+      #daytools button:first-child {
+        flex-basis: 100%;
+      }
+      #daytools button {
+        flex: 1;
+      }
+      #dates button {
+        padding-inline: 7px;
+      }
+    }
   </style>
   <body>
     <div id="top">
@@ -741,7 +775,9 @@
       </header>
     </div>
     <main class="wrap">
+      <div id="dates"></div>
       <div id="hero"></div>
+      <div id="daytools"></div>
       <div class="bar">
         <h2 id="heading"></h2>
         <button class="primary" id="add"></button>
@@ -811,36 +847,36 @@
         variant = (label, qty = 0) => ({ id: uid(), ...weight(label), qty });
       function seed() {
         return `Khasta|खस्ता
-Gajak|गजक|3:3 6:7
-Til Mungfali|तिल मूंगफली|3:19 6:2 7:5
-Til Patti|तिल पट्टी|3:7 7:1 8:2
-Roll|रोल|7:0 8:10
-Tikki|टिक्की|6:0 8:4
-Papdi|पापड़ी|6:10
+Gajak|गजक|3:0 6:0
+Til Mungfali|तिल मूंगफली|3:0 6:0 7:0
+Til Patti|तिल पट्टी|3:0 7:0 8:0
+Roll|रोल|7:0 8:0
+Tikki|टिक्की|6:0 8:0
+Papdi|पापड़ी|6:0
 
 Kadaka|कड़का
-Gol|गोल|2:0 3:56
-Pan|पान|2:0 3:26
-Ghee|घी|3:0 4:18
-Cutter|कटर|3:24 6:0
+Gol|गोल|2:0 3:0
+Pan|पान|2:0 3:0
+Ghee|घी|3:0 4:0
+Cutter|कटर|3:0 6:0
 
 Rabri|रेवड़ी
 Ravri Gud|रेवड़ी गुड़|1:0 6:0
-Ravri Chinni|रेवड़ी चीनी|1:12 6:5
+Ravri Chinni|रेवड़ी चीनी|1:0 6:0
 
 Dry Fruit|ड्राई फ्रूट
 DF Gud|ड्राई फ्रूट गुड़|6:0
 DF Chinni|ड्राई फ्रूट चीनी|6:0
 
 Punjabi|पंजाबी
-Punjabi|पंजाबी|6:45
+Punjabi|पंजाबी|6:0
 
 Marodi|मरोड़ी
-Marodi|मरोड़ी|0:5 5:36
+Marodi|मरोड़ी|0:0 5:0
 Punjabi Marodi|पंजाबी मरोड़ी|1:0 6:0
 
 Singh Dana|सींगदाना
-Singh Dana|सींगदाना|1:3 7:36 8:0`
+Singh Dana|सींगदाना|1:0 7:0 8:0`
           .split("\n\n")
           .map((group) => {
             const [c, ...items] = group.split("\n");
@@ -859,7 +895,7 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
             };
           });
       }
-      const key = "agarwal.stock.v1",
+      const key = "agarwal.daily.v2",
         t = (en, h) => (hi ? h : en),
         kg = (g) => Math.round(g / 10) / 100,
         fmt = (g) => (g < 1000 ? g + " g" : kg(g) + " kg");
@@ -876,7 +912,75 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
         totals = (a) => sum(a.flatMap(variants)),
         units = (q) => q + " " + t(q === 1 ? "unit" : "units", "यूनिट"),
         total = ({ q, g }) => units(q) + " &nbsp;·&nbsp; " + fmt(g);
-      let stock = seed(),
+      const today = () => new Date().toLocaleDateString("sv-SE");
+      let day = today(),
+        days = {},
+        catalog = blank(seed());
+      function blank(data) {
+        const a = JSON.parse(JSON.stringify(data));
+        a.flatMap(variants).forEach((v) => (v.qty = 0));
+        return a;
+      }
+      function shift(n) {
+        const d = new Date(day + "T12:00:00Z");
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+      }
+      function openDay(d) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+        day = d;
+        stock = days[d] || blank(catalog);
+        active = "";
+        $("#query").value = "";
+        $("#filter").value = 0;
+        shell();
+      }
+      function drawDay() {
+        $("#dates").innerHTML =
+          btn("prev", "‹") +
+          '<input type="date" id="day" value="' +
+          day +
+          '">' +
+          btn("next", "›") +
+          btn("today", t("Today", "आज"));
+        $("#day").onchange = (e) => openDay(e.target.value || day);
+        const last = days[shift(-1)];
+        $("#daytools").innerHTML =
+          btn(
+            "last",
+            t("Previous day", "पिछला दिन") +
+              " · " +
+              (last ? total(totals(last)) : t("No entry", "कोई रिकॉर्ड नहीं")) +
+              " ›",
+          ) +
+          btn("reset", t("Empty day", "दिन खाली करें")) +
+          btn("tag", t("+ Weight tag", "+ वजन टैग"));
+      }
+      function state() {
+        return { days, catalog, hi, tags: tags.slice(15) };
+      }
+      function verifyState(o) {
+        const cleanDays = {};
+        for (const [d, a] of Object.entries(o.days)) {
+          valid(/^\d{4}-\d{2}-\d{2}$/.test(d));
+          cleanDays[d] = checked(a);
+        }
+        valid(Object.keys(cleanDays).length);
+        return {
+          days: cleanDays,
+          catalog: blank(checked(o.catalog)),
+          tags: o.tags.map((s) => weight(s).label),
+          hi: !!o.hi,
+        };
+      }
+      function restoreDays(o) {
+        days = o.days;
+        catalog = o.catalog;
+        hi = o.hi;
+        tags.splice(15);
+        for (const s of o.tags) if (!tags.includes(s)) tags.push(s);
+      }
+      let stock = blank(catalog),
         hi = false,
         active = "",
         timer,
@@ -892,7 +996,8 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
       function save() {
         try {
           if (failed) return warn();
-          localStorage.setItem(key, JSON.stringify({ stock, hi }));
+          days[day] = stock;
+          localStorage.setItem(key, JSON.stringify(state()));
           $("#warning").hidden = true;
         } catch {
           warn();
@@ -980,6 +1085,7 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
       const btn = (a, caption, cls = "", label = "") =>
         `<button type="button" class="${cls}" data-a="${a}" ${label ? 'aria-label="' + esc(label) + '" title="' + esc(label) + '"' : ""}>${caption}</button>`;
       function shell() {
+        drawDay();
         document.documentElement.lang = hi ? "hi" : "en";
         $("#lang").innerHTML = icon("globe") + t("हिन्दी", "English");
         $("#data").innerHTML = icon("data") + t("Data", "डेटा") + " ▾";
@@ -1148,6 +1254,7 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
         dlg.scrollTop = 0;
       }
       function done(reset = false) {
+        catalog = blank(stock);
         dlg.close();
         if (reset) {
           active = "";
@@ -1254,6 +1361,7 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
                 t("Duplicate weight", "वजन पहले से है"),
               );
               extra = labels.map((l) => variant(l));
+              for (const l of labels) if (!tags.includes(l)) tags.push(l);
             }
             if (onlyWeight) i.variants.push(...extra);
             else {
@@ -1540,7 +1648,7 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
                 '<select id="mode"><option value="merge">' +
                 t("Merge / Update Stock", "मिलाएँ / स्टॉक अपडेट करें") +
                 '</option><option value="replace">' +
-                t("Replace All Data", "सारा डेटा बदलें") +
+                t("Replace selected day", "चुना दिन बदलें") +
                 "</option></select>") +
             '<div id="preview"></div>',
           t("Review changes", "बदलाव देखें"),
@@ -1549,13 +1657,23 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
               next = replace ? imported : merge(checked(stock), imported);
             confirmAction(
               replace
-                ? t("Replace all data?", "पूरा डेटा बदलें?")
+                ? archive
+                  ? t("Replace ALL saved days?", "सभी दिन बदलें?")
+                  : t("Replace stock on ", "स्टॉक बदलें • ") + day
                 : t("Update stock?", "स्टॉक अपडेट करें?"),
               t("Resulting stock • ", "नया स्टॉक • ") +
                 units(totals(next).q) +
                 " · " +
                 fmt(totals(next).g),
               () => {
+                if (archive) {
+                  restoreDays(archive);
+                  failed = false;
+                  dlg.close();
+                  openDay(days[day] ? day : Object.keys(days).sort().at(-1));
+                  save();
+                  return;
+                }
                 stock = next;
                 if (json) hi = lang;
                 failed = false;
@@ -1566,7 +1684,8 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
             );
           },
         );
-        let imported,
+        let archive,
+          imported,
           lang,
           seq = 0;
         const ok = $("#ok"),
@@ -1589,7 +1708,11 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
             let errors = [];
             if (json) {
               const o = JSON.parse(s);
-              imported = checked(o.stock);
+              archive = o.days ? verifyState(o) : null;
+              imported = archive
+                ? archive.days[day] ||
+                  archive.days[Object.keys(archive.days).sort().at(-1)]
+                : checked(o.stock);
               lang = !!o.hi;
             } else ({ a: imported, errors } = readCSV(s));
             const { q, g } = totals(imported);
@@ -1636,10 +1759,10 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
         );
       }
       $("#data").onclick = menu;
-      function summary() {
+      function summary(stock = days[day] || blank(catalog), d = day) {
         let lines = [
           "*Agarwal Gajak | अग्रवाल गजक*",
-          "Stock Summary • स्टॉक विवरण",
+          "Stock Summary • स्टॉक विवरण • " + d,
         ];
         for (const c of stock) {
           if (!sum(variants(c)).q) continue;
@@ -1689,7 +1812,7 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
         if (!b) return;
         const a = b.dataset.a,
           { c, i, v } = context(b),
-          date = new Date().toLocaleDateString("sv-SE"),
+          date = day,
           filename = "gajak_stock_" + date;
         if (a.startsWith("cat")) {
           active = a.slice(3);
@@ -1702,6 +1825,41 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
           return;
         }
         const actions = {
+          prev: () => openDay(shift(-1)),
+          next: () => openDay(shift(1)),
+          today: () => openDay(today()),
+          last: () => {
+            const d = shift(-1);
+            modal(
+              d,
+              '<pre style="white-space:pre-wrap">' +
+                esc(
+                  days[d]
+                    ? summary(days[d], d)
+                    : t("No entry", "कोई रिकॉर्ड नहीं"),
+                ) +
+                "</pre>",
+              t("Open day", "दिन खोलें"),
+              () => {
+                dlg.close();
+                openDay(d);
+              },
+            );
+          },
+          tag: () =>
+            modal(
+              t("Reusable weight tag", "नया वजन टैग"),
+              '<input required id="newTag" placeholder="75g, 1.5kg, 250g (5kg)">',
+              t("Save", "सेव करें"),
+              () => {
+                const l = weight($("#newTag").value).label;
+                valid(!tags.includes(l), t("Already exists", "पहले से है"));
+                tags.push(l);
+                dlg.close();
+                save();
+                toast("✓ " + l);
+              },
+            ),
           close: () => dlg.close(),
           copy,
           newCat: () => editor(null, null, true),
@@ -1735,12 +1893,12 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
           positive: () => download(csv(stock, true), filename + ".csv"),
           backup: () =>
             download(
-              JSON.stringify({ stock, hi }, null, 2),
+              JSON.stringify({ ...state(), days: { ...days, [day]: stock } }),
               filename + ".json",
             ),
           reset: () =>
             confirmAction(
-              t("Reset Qty to 0?", "मात्रा शून्य करें?"),
+              day + " • " + t("Reset Qty to 0?", "मात्रा शून्य करें?"),
               t(
                 "Clears all counts. Items and weights will remain.",
                 "सभी मात्राएँ शून्य होंगी। उत्पाद और वजन बने रहेंगे।",
@@ -1757,9 +1915,9 @@ Singh Dana|सींगदाना|1:3 7:36 8:0`
         const s = localStorage.getItem(key);
         if (s) {
           const o = JSON.parse(s);
-          stock = checked(o.stock);
-          hi = !!o.hi;
-        } else save();
+          restoreDays(verifyState(o));
+          stock = days[day] || blank(catalog);
+        }
       } catch {
         failed = true;
         warn();
