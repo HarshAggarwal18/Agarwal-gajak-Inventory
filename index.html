@@ -1,0 +1,1770 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta name="theme-color" content="#641d30" />
+  <title>Agarwal Gajak • Inventory</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #faf8f3;
+      color: #302526;
+      font:
+        15px system-ui,
+        sans-serif;
+      --red: #801f37;
+      --line: #e7e1d9;
+      --muted: #766a65;
+      --gold: #ffda8b;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      min-width: 0;
+    }
+    button,
+    select,
+    input {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: white;
+      padding: 10px 14px;
+    }
+    button,
+    select {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      touch-action: manipulation;
+    }
+    button,
+    .flex,
+    .bar,
+    nav,
+    header,
+    footer,
+    .metric,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    button {
+      justify-content: center;
+      transition: background 0.12s;
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    button:hover {
+      background: #f8eee9;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      flex: none;
+    }
+    summary {
+      cursor: pointer;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1,
+    h2 {
+      font-family: Georgia, serif;
+      letter-spacing: -0.6px;
+    }
+    h1 {
+      font-size: 26px;
+      color: #68182b;
+    }
+    h2 {
+      font-size: 32px;
+    }
+    h3 {
+      font-size: 18px;
+    }
+    small,
+    .muted {
+      color: var(--muted);
+      font-weight: 450;
+    }
+    small {
+      font-size: 13px;
+    }
+    .bar {
+      justify-content: space-between;
+    }
+    .wrap,
+    header {
+      width: min(1120px, 93%);
+      margin: auto;
+    }
+    header {
+      height: 80px;
+    }
+    #top {
+      background: white;
+      border-bottom: 1px solid var(--line);
+    }
+    .push {
+      margin-left: auto;
+    }
+    .plain {
+      background: transparent;
+      border: 0;
+      padding: 7px;
+      color: var(--muted);
+    }
+    .primary,
+    nav .active {
+      background: var(--red);
+      color: white;
+      border-color: var(--red);
+    }
+    .primary:hover,
+    nav .active:hover {
+      background: #611529;
+    }
+    #hero {
+      margin: 26px 0 30px;
+      background: linear-gradient(112deg, #531426, #84243a 70%, #681729);
+      border-radius: 21px;
+      color: #fff9ec;
+      position: relative;
+      overflow: hidden;
+      padding: 27px 34px;
+      isolation: isolate;
+    }
+    #art {
+      position: absolute;
+      height: 106%;
+      width: auto;
+      right: 2%;
+      top: -2%;
+      z-index: -1;
+    }
+    .metric {
+      gap: 0;
+      margin: 18px 0 0;
+    }
+    .metric > div {
+      padding: 0 36px;
+      border-left: 1px solid #ffffff38;
+    }
+    .metric > div:first-child {
+      padding-left: 0;
+      border: none;
+    }
+    .metric span {
+      display: flex;
+      align-items: center;
+      color: #ffdfaa;
+      gap: 7px;
+      font-size: 14px;
+    }
+    .metric b {
+      display: block;
+      font: bold 40px Georgia;
+      margin-top: 4px;
+    }
+    .metric em {
+      font: 22px system-ui;
+    }
+    .eyebrow {
+      letter-spacing: 2px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+    .copy {
+      background: #ffffff12;
+      border: 1px solid #ffffff60;
+      color: white;
+      padding: 8px 13px;
+    }
+    .copy:hover {
+      background: #ffffff25;
+    }
+    .tools {
+      margin: 17px 0 15px;
+    }
+    .search {
+      flex: 1;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding-left: 14px;
+      color: var(--muted);
+      min-width: 0;
+    }
+    .search input {
+      width: 100%;
+      border: 0;
+      padding-left: 0;
+      color: #302526;
+    }
+    .search:focus-within {
+      outline: 2px solid var(--red);
+    }
+    .search input:focus {
+      outline: none;
+    }
+    select {
+      height: 43px;
+    }
+    nav {
+      overflow: auto;
+      scrollbar-width: thin;
+      padding: 1px 0 8px;
+    }
+    nav button {
+      white-space: nowrap;
+      border-radius: 22px;
+      padding: 9px 16px;
+    }
+    nav .new {
+      color: var(--red);
+      border-style: dashed;
+      background: none;
+    }
+    section {
+      margin: 20px 0 13px;
+      gap: 6px;
+    }
+    section h2 {
+      font-size: 24px;
+    }
+    section:before {
+      content: "";
+      height: 23px;
+      width: 4px;
+      border-radius: 5px;
+      background: #d99633;
+      margin-right: 5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    article {
+      border-radius: 16px;
+      background: white;
+      border: 1px solid var(--line);
+      box-shadow: 0 2px 4px #46200a05;
+      overflow: hidden;
+    }
+    article > div,
+    footer {
+      padding: 14px 19px;
+    }
+    article > div + div,
+    footer {
+      border-top: 1px solid #eee9e2;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto minmax(78px, auto) 24px;
+      align-items: center;
+      gap: 9px;
+      font-size: 14px;
+    }
+    .row strong {
+      text-align: right;
+      font-size: 14px;
+    }
+    .row b {
+      font-weight: 600;
+    }
+    .row small {
+      display: block;
+      color: #9b520c;
+      background: #fff2d6;
+      width: max-content;
+      padding: 2px 6px;
+      border-radius: 5px;
+      margin-top: 3px;
+      font-size: 11px;
+    }
+    .step {
+      gap: 6px;
+    }
+    .step button {
+      color: var(--red);
+      background: #faf1ef;
+      border: none;
+      width: 40px;
+      height: 37px;
+      padding: 0;
+    }
+    .step button:hover {
+      background: #f3dfda;
+    }
+    .counter {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      overflow: hidden;
+      gap: 0;
+    }
+    .counter button {
+      background: white;
+      width: 35px;
+      font-size: 19px;
+    }
+    .counter input {
+      border: 0;
+      border-inline: 1px solid var(--line);
+      border-radius: 0;
+      text-align: center;
+      padding: 0;
+      width: 49px;
+      height: 36px;
+      font-weight: 650;
+      appearance: textfield;
+    }
+    input::-webkit-inner-spin-button {
+      appearance: none;
+    }
+    .bin {
+      padding: 3px;
+      color: #998982;
+    }
+    .bin svg {
+      width: 16px;
+    }
+    footer {
+      background: #fdfbf8;
+      font-size: 14px;
+      color: var(--red);
+      padding-block: 10px;
+    }
+    footer button {
+      color: var(--red) !important;
+      font-size: 13px;
+      padding: 5px 0 !important;
+    }
+    .total {
+      font-weight: 650;
+    }
+    main {
+      padding-bottom: 70px;
+    }
+    dialog {
+      border: none;
+      border-radius: 18px;
+      padding: 23px;
+      width: min(470px, 94%);
+      color: inherit;
+      max-height: 90dvh;
+    }
+    dialog::backdrop {
+      background: #260c17a8;
+    }
+    dialog form {
+      display: grid;
+      gap: 15px;
+    }
+    dialog input:not([type="radio"]),
+    textarea {
+      width: 100%;
+      margin-top: 5px;
+    }
+    dialog label {
+      font-size: 14px;
+    }
+    dialog h2 {
+      font-size: 24px;
+    }
+    .tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tags button {
+      padding: 8px;
+    }
+    .danger,
+    #err {
+      color: #ae1f2c;
+    }
+    .drop {
+      padding: 20px;
+      background: #faf8f4;
+      border: 2px dashed #d6c6b7;
+      border-radius: 12px;
+      display: block;
+      text-align: center;
+    }
+    #toast,
+    #warning {
+      background: #372627;
+      color: white;
+      position: fixed;
+      bottom: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 20px;
+      border-radius: 14px;
+      width: max-content;
+      max-width: 92%;
+      z-index: 4;
+    }
+    #warning {
+      top: 0;
+      bottom: auto;
+      background: #a00;
+    }
+    #err:empty {
+      display: none;
+    }
+    #err {
+      white-space: pre-line;
+    }
+    h2,
+    h3,
+    small,
+    button,
+    .row b {
+      overflow-wrap: anywhere;
+    }
+    #preview {
+      line-height: 1.7;
+    }
+    #preview:empty {
+      display: none;
+    }
+    @media (max-width: 1050px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      #art {
+        right: -5%;
+      }
+    }
+    @media (max-width: 760px) {
+      header {
+        height: 65px;
+        gap: 5px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      header button {
+        padding: 8px;
+        font-size: 13px;
+      }
+      header .hide,
+      .hide {
+        display: none;
+      }
+      #hero {
+        margin: 16px 0 22px;
+        padding: 19px;
+        border-radius: 16px;
+      }
+      #art {
+        width: 43%;
+        top: 5%;
+        right: -4%;
+        height: auto;
+      }
+      .metric > div {
+        padding: 0 18px;
+      }
+      .metric b {
+        font-size: 29px;
+      }
+      .metric em {
+        font-size: 16px;
+      }
+      .metric span {
+        font-size: 12px;
+      }
+      .metric svg {
+        width: 15px;
+      }
+      .metric {
+        margin-top: 14px;
+      }
+      .copy {
+        font-size: 12px;
+        margin-top: 14px;
+        padding: 6px 10px;
+      }
+      .heroLine {
+        display: block;
+      }
+      h2 {
+        font-size: 26px;
+      }
+      select {
+        max-width: 34%;
+        padding: 7px;
+        font-size: 13px;
+      }
+      .tools {
+        margin: 13px 0;
+      }
+      .search input {
+        font-size: 14px;
+      }
+      nav button {
+        padding: 8px 13px;
+      }
+      section {
+        margin-top: 12px;
+      }
+      section h2 {
+        font-size: 21px;
+      }
+      article > div,
+      footer {
+        padding: 12px;
+      }
+      .row {
+        grid-template-columns: 1fr auto 20px;
+        gap: 5px;
+      }
+      .row strong {
+        grid-row: 2;
+        grid-column: 1;
+        color: var(--muted);
+        text-align: left;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .row .step,
+      .bin {
+        grid-row: 1/3;
+        grid-column: 2;
+      }
+      .bin {
+        grid-column: 3;
+      }
+      .row small {
+        font-size: 10px;
+      }
+      .step {
+        gap: 4px;
+      }
+      .step button {
+        width: 37px;
+        height: 39px;
+      }
+      .counter button {
+        width: 32px;
+      }
+      .counter input {
+        width: 43px;
+        font-size: 16px;
+      }
+      .grid {
+        gap: 12px;
+      }
+      footer {
+        font-size: 13px;
+      }
+      .total {
+        font-size: 13px;
+      }
+      .row {
+        row-gap: 2px;
+      }
+    }
+    @media (max-width: 530px) {
+      #art {
+        top: auto;
+        bottom: 0;
+        right: -8%;
+        width: 48%;
+      }
+      .metric > div {
+        padding: 0 12px;
+      }
+      .metric > div:nth-child(3) {
+        display: none;
+      }
+      header svg.logo {
+        width: 33px;
+        height: 36px;
+      }
+      header button svg {
+        display: none;
+      }
+    }
+    @media (max-width: 370px) {
+      .step button {
+        width: 32px;
+      }
+      .counter button {
+        width: 27px;
+      }
+      h1 {
+        font-size: 17px;
+      }
+      .row {
+        padding-inline: 7px;
+      }
+      #art {
+        width: 38%;
+      }
+      .metric b {
+        font-size: 25px;
+      }
+      section small {
+        display: none;
+      }
+    }
+    nav button {
+      flex: none;
+    }
+    .metric b {
+      white-space: nowrap;
+    }
+    @media (max-width: 980px) {
+      .metric {
+        flex-wrap: wrap;
+      }
+      .metric .copy {
+        margin: 14px 60% 0 0;
+        white-space: nowrap;
+        flex: none;
+      }
+      #art {
+        width: 37%;
+        right: 0;
+        top: auto;
+        bottom: 0;
+        height: auto;
+      }
+      .metric > div {
+        padding: 0 16px;
+      }
+      .metric > div:first-child {
+        padding-left: 0;
+      }
+    }
+    @media (max-width: 650px) {
+      .metric > div:nth-child(3) {
+        display: none;
+      }
+      #art {
+        width: 45%;
+        right: -5%;
+      }
+    }
+    @media (max-width: 520px) {
+      #art {
+        width: 43%;
+        right: -5%;
+        bottom: -1%;
+      }
+      .metric > div {
+        padding: 0 10px;
+      }
+      .metric .copy {
+        margin-right: 50%;
+      }
+    }
+    @media (max-width: 420px) {
+      #art {
+        width: 42%;
+        right: -3%;
+        bottom: -3%;
+      }
+      .metric .copy {
+        margin-right: 36%;
+      }
+    }
+    @media (max-width: 365px) {
+      #art {
+        width: 37%;
+      }
+      .metric .copy {
+        margin-right: 15%;
+      }
+      #hero {
+        padding-inline: 13px;
+      }
+    }
+    @media (min-width: 981px) and (max-width: 1100px) {
+      #art {
+        right: -2%;
+        width: 30%;
+      }
+      .metric > div {
+        padding-inline: 22px;
+      }
+    }
+    @media (min-width: 1051px) and (max-width: 1110px) {
+      .row {
+        padding-inline: 10px;
+        gap: 4px;
+      }
+    }
+  </style>
+  <body>
+    <div id="top">
+      <header>
+        <svg class="logo" style="width: 42px; height: 44px" viewBox="0 0 48 48">
+          <path
+            fill="#791d34"
+            d="M24 0Q35 1 43 12L47 28Q43 44 24 48Q5 44 1 28L5 12Q13 1 24 0"
+          />
+          <circle cx="24" cy="24" r="20" fill="none" stroke="#eac279" />
+          <path
+            fill="#ffda91"
+            d="M24 10Q16 18 24 22Q32 18 24 10M13 16Q12 26 23 28Q22 19 13 16M35 16Q36 26 25 28Q26 19 35 16M11 26Q14 36 23 35Q21 27 11 26M37 26Q34 36 25 35Q27 27 37 26"
+          />
+          <path stroke="#ffda91" d="M24 21V39" />
+        </svg>
+        <h1>Agarwal Gajak</h1>
+        <button class="push" id="lang"></button><button id="data"></button>
+      </header>
+    </div>
+    <main class="wrap">
+      <div id="hero"></div>
+      <div class="bar">
+        <h2 id="heading"></h2>
+        <button class="primary" id="add"></button>
+      </div>
+      <div class="flex tools">
+        <label class="flex search"
+          ><span id="lens"></span><input id="query" type="search" /></label
+        ><select id="filter"></select>
+      </div>
+      <nav></nav>
+      <div id="list"></div>
+    </main>
+    <dialog><form></form></dialog>
+    <div hidden id="toast" role="status"></div>
+    <div hidden id="warning"></div>
+    <script>
+      "use strict";
+      const $ = (s) => document.querySelector(s),
+        esc = (s) =>
+          String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
+        uid = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
+      const paths = {
+        data: "M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0",
+        globe:
+          "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20q9-10 0-20",
+        search: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M15 15l6 6",
+        edit: "M15 5l4 4M4 16L17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z",
+        trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+        copy: "M9 8h12v13H9zM15 5V3H3v13h3",
+        box: "M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 5l10 5",
+        weight: "M9 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 9h12l3 12H3Z",
+        grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+        plus: "M5 12h14M12 5v14",
+        close: "M5 5l14 14M19 5L5 19",
+      };
+      const icon = (k) =>
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+        paths[k] +
+        '"/></svg>';
+      const tags =
+        "90g|100g|120g|140g|175g|180g|200g|200g (3kg)|200g (4kg)|250g|500g|1kg|2kg|3kg|4kg".split(
+          "|",
+        );
+      function weight(s) {
+        const m = String(s)
+          .toLowerCase()
+          .trim()
+          .match(
+            /^(\d+(?:\.\d{1,3})?)\s*(kg|g)(?:\s*\(\s*(\d+(?:\.\d{1,3})?)\s*(kg|g)\s*\))?$/,
+          );
+        if (!m) throw Error("75g / 1.5kg / 250g (5kg)");
+        const grams = (n, u) => Math.round(n * 1000) / (u === "g" ? 1000 : 1);
+        const pack = grams(m[1], m[2]),
+          g = m[3] ? grams(m[3], m[4]) : pack;
+        if (
+          ![pack, g].every(
+            (x) => Number.isSafeInteger(x) && x > 0 && x <= 1000000,
+          )
+        )
+          throw Error("1 g – 1000 kg");
+        return {
+          label: +m[1] + m[2] + (m[3] ? " (" + +m[3] + m[4] + ")" : ""),
+          unitWeightGrams: g,
+        };
+      }
+      const named = (nameEn, nameHi) => ({ id: uid(), nameEn, nameHi }),
+        variant = (label, qty = 0) => ({ id: uid(), ...weight(label), qty });
+      function seed() {
+        return `Khasta|खस्ता
+Gajak|गजक|3:3 6:7
+Til Mungfali|तिल मूंगफली|3:19 6:2 7:5
+Til Patti|तिल पट्टी|3:7 7:1 8:2
+Roll|रोल|7:0 8:10
+Tikki|टिक्की|6:0 8:4
+Papdi|पापड़ी|6:10
+
+Kadaka|कड़का
+Gol|गोल|2:0 3:56
+Pan|पान|2:0 3:26
+Ghee|घी|3:0 4:18
+Cutter|कटर|3:24 6:0
+
+Rabri|रेवड़ी
+Ravri Gud|रेवड़ी गुड़|1:0 6:0
+Ravri Chinni|रेवड़ी चीनी|1:12 6:5
+
+Dry Fruit|ड्राई फ्रूट
+DF Gud|ड्राई फ्रूट गुड़|6:0
+DF Chinni|ड्राई फ्रूट चीनी|6:0
+
+Punjabi|पंजाबी
+Punjabi|पंजाबी|6:45
+
+Marodi|मरोड़ी
+Marodi|मरोड़ी|0:5 5:36
+Punjabi Marodi|पंजाबी मरोड़ी|1:0 6:0
+
+Singh Dana|सींगदाना
+Singh Dana|सींगदाना|1:3 7:36 8:0`
+          .split("\n\n")
+          .map((group) => {
+            const [c, ...items] = group.split("\n");
+            return {
+              ...named(...c.split("|")),
+              items: items.map((line) => {
+                const [en, hi, values] = line.split("|");
+                return {
+                  ...named(en, hi),
+                  variants: values.split(" ").map((pair) => {
+                    let [i, q] = pair.split(":");
+                    return variant(tags[i], +q);
+                  }),
+                };
+              }),
+            };
+          });
+      }
+      const key = "agarwal.stock.v1",
+        t = (en, h) => (hi ? h : en),
+        kg = (g) => Math.round(g / 10) / 100,
+        fmt = (g) => (g < 1000 ? g + " g" : kg(g) + " kg");
+      function sum(rows) {
+        let q = 0,
+          g = 0;
+        for (let v of rows) {
+          q += v.qty;
+          g += v.qty * v.unitWeightGrams;
+        }
+        return { q, g };
+      }
+      const variants = (c) => c.items.flatMap((i) => i.variants),
+        totals = (a) => sum(a.flatMap(variants)),
+        units = (q) => q + " " + t(q === 1 ? "unit" : "units", "यूनिट"),
+        total = ({ q, g }) => units(q) + " &nbsp;·&nbsp; " + fmt(g);
+      let stock = seed(),
+        hi = false,
+        active = "",
+        timer,
+        failed = false;
+      function warn() {
+        let w = $("#warning");
+        w.hidden = false;
+        w.textContent = t(
+          "Storage unavailable. Export a backup before leaving.",
+          "सेव नहीं हुआ। बंद करने से पहले बैकअप लें।",
+        );
+      }
+      function save() {
+        try {
+          if (failed) return warn();
+          localStorage.setItem(key, JSON.stringify({ stock, hi }));
+          $("#warning").hidden = true;
+        } catch {
+          warn();
+        }
+      }
+      function toast(s) {
+        clearTimeout(timer);
+        $("#toast").textContent = s;
+        $("#toast").hidden = false;
+        timer = setTimeout(() => ($("#toast").hidden = true), 2400);
+      }
+
+      function illustration() {
+        let seed = 31,
+          r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        let s =
+          '<svg id="art" aria-hidden="true" viewBox="0 0 360 190"><defs><pattern id="sesame" width="40" height="32" patternUnits="userSpaceOnUse">';
+        for (let j = 0; j < 57; j++)
+          s +=
+            '<ellipse transform="translate(' +
+            r() * 40 +
+            " " +
+            r() * 32 +
+            ") rotate(" +
+            r() * 180 +
+            ')" rx="2.7" ry="1.3" fill="' +
+            ["#ffdf95", "#ffedbe", "#b66424", "#e39738", "#ffca66"][j % 5] +
+            '"/>';
+        s += '</pattern></defs><g fill="none" stroke="#fdd593" opacity=".23">';
+        for (let j = 0; j < 32; j++)
+          s +=
+            '<path transform="rotate(' +
+            j * 11.25 +
+            ' 198 107)" d="M198 16Q165 -7 198 -42Q231 -7 198 16M198 2Q184 -12 198 -31Q212 -12 198 2"/>';
+        s +=
+          '</g><ellipse cx="187" cy="147" rx="136" ry="34" fill="#360918" opacity=".54"/><ellipse cx="182" cy="129" rx="133" ry="43" fill="#b96e32" stroke="#ffcf77" stroke-width="2"/><ellipse cx="182" cy="124" rx="134" ry="42" fill="#fff1d2" stroke="#efb254" stroke-width="3"/><ellipse cx="182" cy="124" rx="121" ry="35" fill="#eac291" stroke="#aa612e"/>';
+        for (let [x, y, a] of [
+          [62, 103, -10],
+          [151, 91, 7],
+          [177, 108, 5],
+          [91, 108, 9],
+          [83, 77, -6],
+          [160, 78, 12],
+          [113, 53, -3],
+        ]) {
+          s +=
+            '<g transform="translate(' +
+            x +
+            " " +
+            y +
+            ") rotate(" +
+            a +
+            ' 65 20)"><path d="M0 16L90 32L128 11V26L90 47L0 31Z" fill="#a14a16" stroke="#77370f"/><path d="M0 16L90 32V47L0 31Z" fill="#d77b27"/>';
+          for (let j = 0; j < 36; j++) {
+            let p = r() * 86;
+            s +=
+              '<path d="M' +
+              p +
+              " " +
+              (20 + p * 0.17 + r() * 10) +
+              'l4 1" stroke="#ffcf74" stroke-width="1.6"/>';
+          }
+          let top = "M0 16L38 -5L128 11L90 32Z";
+          s +=
+            '<path d="' +
+            top +
+            '" fill="#efaa4e"/><path d="' +
+            top +
+            '" fill="url(#sesame)" stroke="#ffda80" stroke-width="1.5"/></g>';
+        }
+        for (let i = 0; i < 36; i++)
+          s +=
+            '<ellipse transform="translate(' +
+            (i % 2 ? 34 + r() * 40 : 274 + r() * 52) +
+            " " +
+            (55 + r() * 109) +
+            ") rotate(" +
+            180 * r() +
+            ')" rx="3.6" ry="1.5" fill="#ffd892"/>';
+        return s + "</svg>";
+      }
+      const name = (o) => esc(hi ? o.nameHi : o.nameEn),
+        alt = (o) => esc(hi ? o.nameEn : o.nameHi),
+        both = (o) => name(o) + " <small>" + alt(o) + "</small>";
+      const btn = (a, caption, cls = "", label = "") =>
+        `<button type="button" class="${cls}" data-a="${a}" ${label ? 'aria-label="' + esc(label) + '" title="' + esc(label) + '"' : ""}>${caption}</button>`;
+      function shell() {
+        document.documentElement.lang = hi ? "hi" : "en";
+        $("#lang").innerHTML = icon("globe") + t("हिन्दी", "English");
+        $("#data").innerHTML = icon("data") + t("Data", "डेटा") + " ▾";
+        $("#hero").innerHTML =
+          '<div class="bar heroLine"><div class="eyebrow">' +
+          t("Stock overview", "स्टॉक विवरण") +
+          '</div></div><div class="metric">' +
+          [
+            ["box", t("Total units", "कुल यूनिट")],
+            ["weight", t("Total weight", "कुल वजन")],
+            ["grid", t("Items", "उत्पाद")],
+          ]
+            .map(
+              ([k, l]) =>
+                "<div><span>" +
+                icon(k) +
+                l +
+                '</span><b id="' +
+                k +
+                '"></b></div>',
+            )
+            .join("") +
+          "</div>";
+        $("#hero").insertAdjacentHTML("beforeend", illustration());
+        $(".metric").insertAdjacentHTML(
+          "beforeend",
+          btn(
+            "copy",
+            icon("copy") + t("Copy Summary", "सारांश कॉपी करें"),
+            "copy",
+          ),
+        );
+        $("#heading").textContent = t("Inventory", "इन्वेंटरी");
+        $("#add").innerHTML = icon("plus") + t("Add Item", "उत्पाद जोड़ें");
+        $("#lens").innerHTML = icon("search");
+        $("#query").placeholder = t("Search inventory…", "स्टॉक खोजें…");
+        const f = $("#filter"),
+          v = f.value;
+        f.ariaLabel = t("Stock filter", "स्टॉक फ़िल्टर");
+        f.innerHTML = [
+          t("All stock", "सभी स्टॉक"),
+          t("In stock", "उपलब्ध"),
+          t("Out of stock", "स्टॉक खत्म"),
+        ]
+          .map((s, i) => '<option value="' + i + '">' + s + "</option>")
+          .join("");
+        f.value = v || 0;
+        render();
+      }
+      function update() {
+        const { q, g } = totals(stock);
+        $("#box").textContent = q;
+        $("#weight").innerHTML = kg(g) + " <em>kg</em>";
+        $("#grid").textContent = stock.flatMap((c) => c.items).length;
+        for (let c of stock) {
+          let n = document.getElementById("t" + c.id);
+          if (!n) continue;
+          n.innerHTML = total(sum(variants(c)));
+          for (let i of c.items) {
+            n = document.getElementById("t" + i.id);
+            if (n) n.innerHTML = total(sum(i.variants));
+          }
+        }
+      }
+      function row(v) {
+        const box = v.label.match(/\((.+)\)/);
+        return `<div class="row" data-id="${v.id}"><b>${v.label}${box ? "<small>" + box[1] + t("/box", "/बॉक्स") + "</small>" : ""}</b><div class="flex step"><div class="flex counter">${btn("-1", "−")}<input type="number" min="0" max="9999999" inputmode="numeric" aria-label="${v.label} ${t("quantity", "मात्रा")}" value="${v.qty}">${btn("1", "+")}</div>${btn("5", "+5")}${btn("10", "+10")}</div><strong>${fmt(v.qty * v.unitWeightGrams)}</strong>${btn("remove", icon("trash"), "plain bin", t("Delete weight", "वजन हटाएँ"))}</div>`;
+      }
+      function render() {
+        let nav = $("nav"),
+          left = nav.scrollLeft;
+        nav.innerHTML =
+          [{ id: "", nameEn: "All", nameHi: "सभी" }, ...stock]
+            .map((c) =>
+              btn("cat" + c.id, name(c), active === c.id ? "active" : ""),
+            )
+            .join("") + btn("newCat", "＋ " + t("Category", "श्रेणी"), "new");
+        nav.scrollLeft = left;
+        const q = $("#query").value.trim().toLowerCase(),
+          f = +$("#filter").value,
+          match = (o) => (o.nameEn + " " + o.nameHi).toLowerCase().includes(q);
+        $("#list").innerHTML =
+          stock
+            .filter((c) => !active || c.id === active)
+            .map((c) => {
+              let cards = c.items
+                .map((i) => {
+                  if (!match(i) && !match(c)) return "";
+                  let rows = i.variants.filter(
+                    (v) => !f || (f === 1 ? v.qty > 0 : !v.qty),
+                  );
+                  if (!rows.length && f) return "";
+                  return `<article data-id="${i.id}"><div class="bar"><h3>${both(i)}</h3>${btn("edit", icon("edit"), "plain", t("Edit item", "उत्पाद बदलें"))}</div>${rows.map(row).join("")}<footer class="bar">${btn("addWeight", "＋ " + t("Weight", "वजन"), "plain")}<span class="total" id="t${i.id}"></span></footer></article>`;
+                })
+                .join("");
+              if (!cards && (f || !match(c))) return "";
+              return `<div data-cat="${c.id}"><section><h2>${both(c)}</h2>${btn("editCat", icon("edit"), "plain", t("Edit category", "श्रेणी बदलें"))}<span class="total push" id="t${c.id}"></span></section><div class="grid">${cards || btn("addHere", "＋ " + t("Add Item", "उत्पाद जोड़ें"))}</div></div>`;
+            })
+            .join("") ||
+          '<p style="padding:30px;text-align:center">' +
+            t("No matching items", "कोई उत्पाद नहीं मिला") +
+            "</p>";
+        update();
+      }
+      function context(el) {
+        const c = stock.find(
+            (x) => x.id === el.closest("[data-cat]")?.dataset.cat,
+          ),
+          i = c?.items.find((x) => x.id === el.closest("article")?.dataset.id),
+          line = el.closest(".row"),
+          v = i?.variants.find((x) => x.id === line?.dataset.id);
+        return { c, i, line, v };
+      }
+      function setQty(el, value) {
+        const { v, line } = context(el);
+        if (!v) return;
+        v.qty = Math.max(0, Math.min(9999999, Math.floor(+value || 0)));
+        if (el.tagName !== "INPUT" || (value !== "" && +value !== v.qty))
+          line.querySelector("input").value = v.qty;
+        line.querySelector("strong").textContent = fmt(
+          v.qty * v.unitWeightGrams,
+        );
+        save();
+        update();
+      }
+      $("#list").oninput = (e) => setQty(e.target, e.target.value);
+      $("#list").onfocusout = (e) => {
+        if (e.target.matches("input"))
+          e.target.value = context(e.target).v?.qty ?? 0;
+      };
+      $("#list").onchange = (e) => {
+        if (
+          +$("#filter").value &&
+          !e.target.closest(".row").querySelector("button:active")
+        )
+          render();
+      };
+      $("#query").oninput = render;
+      $("#filter").onchange = render;
+      $("#lang").onclick = () => {
+        hi = !hi;
+        save();
+        shell();
+      };
+      const dlg = $("dialog"),
+        form = $("form");
+      function modal(title, body, ok, fn) {
+        form.innerHTML =
+          '<div class="bar"><h2>' +
+          esc(title) +
+          "</h2>" +
+          btn("close", icon("close"), "plain", t("Close", "बंद करें")) +
+          "</div>" +
+          body +
+          '<small id="err" role="alert"></small>' +
+          (ok ? '<button class="primary" id="ok">' + ok + "</button>" : "");
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          try {
+            fn?.();
+          } catch (ex) {
+            $("#err").textContent = ex.message;
+          }
+        };
+        if (!dlg.open) dlg.showModal();
+        dlg.scrollTop = 0;
+      }
+      function done(reset = false) {
+        dlg.close();
+        if (reset) {
+          active = "";
+          $("#filter").value = 0;
+          $("#query").value = "";
+        }
+        save();
+        render();
+      }
+      function confirmAction(title, note, fn) {
+        modal(
+          title,
+          "<p>" + esc(note) + "</p>",
+          t("Confirm", "पुष्टि करें"),
+          fn,
+        );
+      }
+      const norm = (s) => s.trim().toLowerCase(),
+        find = (a, n) => a.find((o) => norm(o.nameEn) === norm(n));
+      function valid(b, msg = t("Invalid data", "गलत डेटा")) {
+        if (!b) throw Error(msg);
+      }
+      function clean(s) {
+        valid(
+          typeof s === "string" &&
+            s.trim() &&
+            !/^[=+@-]|[\u0000-\u001f]/.test(s.trim()),
+          t("Check the name", "नाम जाँचें"),
+        );
+        return s.trim();
+      }
+      function editor(c, i, isCat = false, onlyWeight = false) {
+        let title = onlyWeight
+          ? t("Add Weight", "वजन जोड़ें")
+          : isCat
+            ? c
+              ? t("Edit Category", "श्रेणी बदलें")
+              : t("Add Category", "श्रेणी जोड़ें")
+            : i
+              ? t("Edit Item", "उत्पाद बदलें")
+              : t("Add Item", "उत्पाद जोड़ें");
+        const obj = isCat ? c : i,
+          withWeights = !isCat && (!i || onlyWeight),
+          chosen = new Set();
+        if (!stock.length && !isCat) return editor(null, null, true);
+        modal(
+          title,
+          (!isCat && !onlyWeight
+            ? "<label>" +
+              t("Category", "श्रेणी") +
+              ' <select id="parent">' +
+              stock
+                .map(
+                  (x) =>
+                    '<option value="' +
+                    x.id +
+                    '" ' +
+                    (x === c ? "selected" : "") +
+                    ">" +
+                    name(x) +
+                    "</option>",
+                )
+                .join("") +
+              "</select></label>"
+            : "") +
+            (onlyWeight
+              ? "<b>" + both(i) + "</b>"
+              : ["En", "Hi"]
+                  .map(
+                    (k) =>
+                      "<label>" +
+                      (k === "En" ? "English name" : "हिन्दी नाम") +
+                      '<input required id="n' +
+                      k +
+                      '" value="' +
+                      esc(obj?.["name" + k] || "") +
+                      '"></label>',
+                  )
+                  .join("")) +
+            (withWeights
+              ? "<b>" +
+                t("Select weights", "वजन चुनें") +
+                '</b><div class="tags"></div><label>' +
+                t("Custom weight", "अन्य वजन") +
+                '<input id="custom" placeholder="75g, 1.5kg, 250g (5kg)"></label>'
+              : "") +
+            (obj && !onlyWeight
+              ? btn("delete", icon("trash") + t("Delete", "हटाएँ"), "danger")
+              : ""),
+          t("Save", "सेव करें"),
+          () => {
+            let extra = [];
+            if (withWeights) {
+              let labels = [...chosen];
+              if ($("#custom").value.trim())
+                labels.push(weight($("#custom").value).label);
+              valid(labels.length, t("Choose a weight", "वजन चुनें"));
+              const all = [
+                ...(i?.variants || []).map((v) => v.label),
+                ...labels,
+              ];
+              valid(
+                new Set(all).size === all.length,
+                t("Duplicate weight", "वजन पहले से है"),
+              );
+              extra = labels.map((l) => variant(l));
+            }
+            if (onlyWeight) i.variants.push(...extra);
+            else {
+              const en = clean($("#nEn").value),
+                h = clean($("#nHi").value),
+                dest = isCat
+                  ? null
+                  : stock.find((x) => x.id === $("#parent").value),
+                arr = isCat ? stock : dest.items;
+              valid(
+                !arr.some((x) => x !== obj && norm(x.nameEn) === norm(en)),
+                t("Name already exists", "नाम पहले से है"),
+              );
+              if (obj) {
+                obj.nameEn = en;
+                obj.nameHi = h;
+                if (!isCat && dest !== c) {
+                  c.items.splice(c.items.indexOf(i), 1);
+                  arr.push(i);
+                }
+              } else
+                arr.push({
+                  ...named(en, h),
+                  ...(isCat ? { items: [] } : { variants: extra }),
+                });
+              active = (dest || arr.at(-1)).id;
+              if (isCat && c) active = c.id;
+            }
+            $("#filter").value = 0;
+            $("#query").value = "";
+            done();
+            if (!obj || onlyWeight)
+              document
+                .querySelector(
+                  onlyWeight ? '[data-id="' + i.id + '"]' : "nav .active",
+                )
+                ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          },
+        );
+        if (withWeights)
+          for (let l of tags) {
+            let b = document.createElement("button");
+            b.type = "button";
+            b.textContent = l;
+            b.disabled = i?.variants.some((v) => v.label === l) || false;
+            b.onclick = () => {
+              if (chosen.has(l)) chosen.delete(l);
+              else chosen.add(l);
+              b.classList.toggle("primary");
+            };
+            $(".tags").append(b);
+          }
+        if (obj && !onlyWeight)
+          $("[data-a=delete]").onclick = () =>
+            confirmAction(
+              t("Delete permanently?", "हमेशा के लिए हटाएँ?"),
+              obj.nameEn + t(" and all its stock", " और इसका पूरा स्टॉक"),
+              () => {
+                const a = isCat ? stock : c.items;
+                a.splice(a.indexOf(obj), 1);
+                done(isCat);
+              },
+            );
+      }
+      $("#add").onclick = () => editor(stock.find((c) => c.id === active));
+
+      const columns =
+        "Category_EN,Category_HI,Item_EN,Item_HI,Weight_Label,Unit_Weight_Grams,Quantity,Total_Weight_Kg";
+      function csv(a, positive = false) {
+        const rows = [columns];
+        for (const c of a)
+          for (const i of c.items.length
+            ? c.items
+            : [{ nameEn: "", nameHi: "", variants: [] }])
+            for (const v of i.variants.length
+              ? i.variants
+              : [{ label: "", unitWeightGrams: "", qty: "" }]) {
+              if (positive && !v.qty) continue;
+              rows.push(
+                [
+                  c.nameEn,
+                  c.nameHi,
+                  i.nameEn,
+                  i.nameHi,
+                  v.label,
+                  v.unitWeightGrams,
+                  v.qty,
+                  v.label ? (v.qty * v.unitWeightGrams) / 1000 : "",
+                ]
+                  .map((x) =>
+                    typeof x === "string"
+                      ? '"' + x.replaceAll('"', '""') + '"'
+                      : x,
+                  )
+                  .join(","),
+              );
+            }
+        return "\uFEFF" + rows.join("\r\n") + "\r\n";
+      }
+      function parse(s) {
+        s = s.replace(/^\uFEFF/, "");
+        let rows = [],
+          r = [],
+          field = "",
+          quoted = false,
+          end = false;
+        for (let j = 0; j <= s.length; j++) {
+          const ch = s[j] ?? "\n";
+          if (quoted) {
+            if (ch !== '"') field += ch;
+            else if (s[j + 1] === '"') {
+              field += '"';
+              j++;
+            } else {
+              quoted = false;
+              end = true;
+            }
+            continue;
+          }
+          if (ch === "," || ch === "\r" || ch === "\n") {
+            r.push(field.trim());
+            field = "";
+            end = false;
+            if (ch !== ",") {
+              if (r.some(Boolean)) rows.push(r);
+              r = [];
+              if (ch === "\r" && s[j + 1] === "\n") j++;
+            }
+          } else if (ch === '"' && !field && !end) quoted = true;
+          else {
+            valid(
+              !end && ch !== '"',
+              t("Invalid quotes near row ", "गलत उद्धरण, पंक्ति ") +
+                (rows.length + 1),
+            );
+            field += ch;
+          }
+        }
+        valid(!quoted, t("Unclosed quote", "अधूरा उद्धरण"));
+        return rows;
+      }
+      function count(q) {
+        valid(
+          /^\d+$/.test(q) && Number(q) <= 9999999,
+          t("Invalid quantity", "गलत मात्रा"),
+        );
+        return +q;
+      }
+      function readCSV(s) {
+        const rows = parse(s);
+        valid(
+          rows.shift()?.join(",") === columns,
+          t("Use the sample column headers", "नमूने के कॉलम इस्तेमाल करें"),
+        );
+        const a = [],
+          errors = [];
+        rows.forEach((r, j) => {
+          try {
+            valid(r.length === 8, t("Expected 8 columns", "8 कॉलम चाहिए"));
+            const [en, h] = r.slice(0, 2).map(clean);
+            const emptyCat = !r.slice(2).some(Boolean),
+              emptyItem = !r.slice(4).some(Boolean);
+            const [it, ih] = emptyCat ? [] : r.slice(2, 4).map(clean);
+            const v = emptyItem ? null : variant(r[4], count(r[6]));
+            valid(
+              !r[5] || +r[5] === v.unitWeightGrams,
+              t("Weight disagrees with label", "वजन लेबल से अलग है"),
+            );
+            let c = find(a, en);
+            if (!c) {
+              c = { ...named(en, h), items: [] };
+              a.push(c);
+            }
+            if (emptyCat) return;
+            let i = find(c.items, it);
+            if (!i) {
+              i = { ...named(it, ih), variants: [] };
+              c.items.push(i);
+            }
+            if (emptyItem) return;
+            valid(
+              !i.variants.some((x) => x.label === v.label),
+              t("Duplicate weight", "वजन दोबारा है"),
+            );
+            i.variants.push(v);
+          } catch (e) {
+            errors.push("#" + (j + 2) + " " + e.message);
+          }
+        });
+        valid(rows.length, t("No rows", "कोई पंक्ति नहीं"));
+        return { a, errors };
+      }
+      function checked(a) {
+        valid(Array.isArray(a));
+        const ids = new Set();
+        function id(o) {
+          valid(
+            typeof o.id === "string" && /^[\w-]+$/.test(o.id) && !ids.has(o.id),
+          );
+          ids.add(o.id);
+          return o.id;
+        }
+        function names(a, child) {
+          let seen = new Set();
+          return a.map((o) => {
+            let en = clean(o.nameEn);
+            valid(!seen.has(norm(en)));
+            seen.add(norm(en));
+            return {
+              id: id(o),
+              nameEn: en,
+              nameHi: clean(o.nameHi),
+              ...child(o),
+            };
+          });
+        }
+        return names(a, (c) => ({
+          items: names(c.items, (i) => {
+            let seen = new Set();
+            return {
+              variants: i.variants.map((v) => {
+                let x = variant(v.label, count(v.qty));
+                valid(
+                  x.unitWeightGrams === v.unitWeightGrams && !seen.has(x.label),
+                );
+                seen.add(x.label);
+                x.id = id(v);
+                return x;
+              }),
+            };
+          }),
+        }));
+      }
+      function merge(a, b) {
+        for (let c of b) {
+          let dest = find(a, c.nameEn);
+          if (!dest) {
+            a.push(c);
+            continue;
+          }
+          for (let i of c.items) {
+            let item = find(dest.items, i.nameEn);
+            if (!item) {
+              dest.items.push(i);
+              continue;
+            }
+            for (let v of i.variants) {
+              let x = item.variants.find((x) => x.label === v.label);
+              if (x) x.qty = v.qty;
+              else item.variants.push(v);
+            }
+          }
+        }
+        return a;
+      }
+      function download(body, name) {
+        const type = name.endsWith("csv") ? "text/csv" : "application/json";
+        if (window.Android) return Android.download(name, body);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([body], { type: type + ";charset=utf-8" }),
+        );
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }
+      function upload(json) {
+        const title = json
+          ? t("Restore JSON", "JSON वापस लाएँ")
+          : t("Import CSV", "CSV इम्पोर्ट");
+        modal(
+          title,
+          '<label class="drop">' +
+            t("Drop a file or tap to browse", "फ़ाइल यहाँ छोड़ें या चुनें") +
+            '<input type="file" id="file" accept="' +
+            (json ? ".json,application/json" : ".csv,text/csv") +
+            '"></label>' +
+            (json
+              ? ""
+              : btn(
+                  "sample",
+                  t("Download Sample CSV Template", "CSV नमूना डाउनलोड करें"),
+                ) +
+                '<select id="mode"><option value="merge">' +
+                t("Merge / Update Stock", "मिलाएँ / स्टॉक अपडेट करें") +
+                '</option><option value="replace">' +
+                t("Replace All Data", "सारा डेटा बदलें") +
+                "</option></select>") +
+            '<div id="preview"></div>',
+          t("Review changes", "बदलाव देखें"),
+          () => {
+            const replace = json || $("#mode").value === "replace",
+              next = replace ? imported : merge(checked(stock), imported);
+            confirmAction(
+              replace
+                ? t("Replace all data?", "पूरा डेटा बदलें?")
+                : t("Update stock?", "स्टॉक अपडेट करें?"),
+              t("Resulting stock • ", "नया स्टॉक • ") +
+                units(totals(next).q) +
+                " · " +
+                fmt(totals(next).g),
+              () => {
+                stock = next;
+                if (json) hi = lang;
+                failed = false;
+                done(true);
+                shell();
+                toast(t("Imported", "इम्पोर्ट हुआ"));
+              },
+            );
+          },
+        );
+        let imported,
+          lang,
+          seq = 0;
+        const ok = $("#ok"),
+          preview = $("#preview"),
+          err = $("#err");
+        ok.disabled = true;
+        async function read(file) {
+          const n = ++seq;
+          ok.disabled = true;
+          err.textContent = preview.textContent = "";
+          try {
+            valid(
+              file && file.size <= 5000000,
+              t("Choose a file up to 5 MB", "5 MB तक फ़ाइल चुनें"),
+            );
+            const s = new TextDecoder("utf-8", { fatal: true }).decode(
+              await file.arrayBuffer(),
+            );
+            if (seq !== n) return;
+            let errors = [];
+            if (json) {
+              const o = JSON.parse(s);
+              imported = checked(o.stock);
+              lang = !!o.hi;
+            } else ({ a: imported, errors } = readCSV(s));
+            const { q, g } = totals(imported);
+            preview.textContent =
+              t("Preview • ", "पूर्वावलोकन • ") +
+              imported.length +
+              t(" categories, ", " श्रेणी, ") +
+              imported.flatMap((c) => c.items).length +
+              t(" items, ", " उत्पाद, ") +
+              units(q) +
+              " · " +
+              kg(g) +
+              " kg";
+            err.textContent = errors.join("\n");
+            ok.disabled = !!errors.length;
+          } catch (e) {
+            if (n === seq) err.textContent = e.message;
+          }
+        }
+        $("#file").onchange = (e) => read(e.target.files[0]);
+        $(".drop").ondragover = (e) => e.preventDefault();
+        $(".drop").ondrop = (e) => {
+          e.preventDefault();
+          read(e.dataTransfer.files[0]);
+        };
+      }
+      function menu() {
+        modal(
+          t("Data & Backup", "डेटा और बैकअप"),
+          btn("import", t("Import CSV", "CSV इम्पोर्ट"), "primary") +
+            btn("export", t("Export CSV", "CSV एक्सपोर्ट")) +
+            btn(
+              "backup",
+              t("Download JSON Backup", "JSON बैकअप डाउनलोड करें"),
+            ) +
+            btn("restore", t("Restore JSON", "JSON वापस लाएँ")) +
+            btn("reset", t("Reset Qty to 0", "मात्रा शून्य करें"), "danger") +
+            "<small>" +
+            t(
+              "Saved on this device only. Keep a JSON backup before clearing data.",
+              "केवल इस डिवाइस पर सेव है। डेटा साफ़ करने से पहले JSON बैकअप लें।",
+            ) +
+            "</small>",
+        );
+      }
+      $("#data").onclick = menu;
+      function summary() {
+        let lines = [
+          "*Agarwal Gajak | अग्रवाल गजक*",
+          "Stock Summary • स्टॉक विवरण",
+        ];
+        for (const c of stock) {
+          if (!sum(variants(c)).q) continue;
+          lines.push("", "*" + c.nameEn + " / " + c.nameHi + "*");
+          for (const i of c.items) {
+            const a = i.variants.filter((v) => v.qty);
+            if (a.length)
+              lines.push(
+                "• " +
+                  i.nameEn +
+                  " / " +
+                  i.nameHi +
+                  " — " +
+                  a.map((v) => v.label + " × " + v.qty).join(", "),
+              );
+          }
+        }
+        const { q, g } = totals(stock);
+        return [
+          ...lines,
+          "",
+          "*Total / कुल — " + q + " units / यूनिट • " + kg(g) + " kg*",
+        ].join("\n");
+      }
+      async function copy() {
+        const s = summary();
+        try {
+          if (window.Android) Android.copy(s);
+          else await navigator.clipboard.writeText(s);
+        } catch {
+          const a = document.createElement("textarea");
+          a.value = s;
+          document.body.append(a);
+          a.select();
+          let ok = document.execCommand("copy");
+          a.remove();
+          if (!ok)
+            return modal(
+              t("Copy Summary", "सारांश कॉपी करें"),
+              '<textarea rows="12">' + esc(s) + "</textarea>",
+            );
+        }
+        toast(t("Summary copied for WhatsApp", "सारांश कॉपी हुआ"));
+      }
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-a]");
+        if (!b) return;
+        const a = b.dataset.a,
+          { c, i, v } = context(b),
+          date = new Date().toLocaleDateString("sv-SE"),
+          filename = "gajak_stock_" + date;
+        if (a.startsWith("cat")) {
+          active = a.slice(3);
+          render();
+          return;
+        }
+        if (v && Number(a)) {
+          setQty(b, v.qty + Number(a));
+          if (+$("#filter").value) render();
+          return;
+        }
+        const actions = {
+          close: () => dlg.close(),
+          copy,
+          newCat: () => editor(null, null, true),
+          editCat: () => editor(c, null, true),
+          addHere: () => editor(c),
+          edit: () => editor(c, i),
+          addWeight: () => editor(c, i, false, true),
+          remove: () =>
+            confirmAction(
+              t("Delete weight?", "वजन हटाएँ?"),
+              i.nameEn + " • " + v.label + " × " + v.qty,
+              () => {
+                i.variants.splice(i.variants.indexOf(v), 1);
+                done();
+              },
+            ),
+          import: () => upload(false),
+          restore: () => upload(true),
+          sample: () =>
+            download(
+              csv(seed()).split("\r\n").slice(0, 3).join("\r\n"),
+              "gajak_sample.csv",
+            ),
+          export: () =>
+            modal(
+              t("Export CSV", "CSV एक्सपोर्ट"),
+              btn("all", t("All Items", "सभी उत्पाद")) +
+                btn("positive", t("In-Stock Items Only", "केवल उपलब्ध उत्पाद")),
+            ),
+          all: () => download(csv(stock), filename + ".csv"),
+          positive: () => download(csv(stock, true), filename + ".csv"),
+          backup: () =>
+            download(
+              JSON.stringify({ stock, hi }, null, 2),
+              filename + ".json",
+            ),
+          reset: () =>
+            confirmAction(
+              t("Reset Qty to 0?", "मात्रा शून्य करें?"),
+              t(
+                "Clears all counts. Items and weights will remain.",
+                "सभी मात्राएँ शून्य होंगी। उत्पाद और वजन बने रहेंगे।",
+              ),
+              () => {
+                stock.flatMap(variants).forEach((v) => (v.qty = 0));
+                done(true);
+              },
+            ),
+        };
+        actions[a]?.();
+      });
+      try {
+        const s = localStorage.getItem(key);
+        if (s) {
+          const o = JSON.parse(s);
+          stock = checked(o.stock);
+          hi = !!o.hi;
+        } else save();
+      } catch {
+        failed = true;
+        warn();
+      }
+      shell();
+    </script>
+  </body>
+</html>
