@@ -113,16 +113,111 @@ class MainActivity: Activity() {
         }
     }
     private fun load(d:LocalDate):Stock?=prefs.getString("day:$d",null)?.let{decode(JSONArray(it))}
+    private fun defaultCatalog()=assets.open("catalog.csv").bufferedReader().use{readCsv(it.readText())}.withDefaults()
+    private fun catalog()=prefs.getString("catalog",null)?.let{decode(JSONArray(it))} ?: defaultCatalog()
+
+    private fun upgradeBundles(){
+        if(prefs.getBoolean("bundles",false))return
+        val edit=prefs.edit()
+        for((key,value) in prefs.all)if(key.startsWith("day:")){
+            edit.putString(key,decode(JSONArray(value as String)).withDefaults().encode().toString())
+        }
+        edit.putString("catalog",catalog().withDefaults().encode(true).toString())
+        edit.putBoolean("bundles",true).apply()
+    }
+    private fun bundleEditor(c:Category,i:Item,v:Variant?=null){
+        val body=panel()
+        val pack=input("200g",v?.pack ?: i.sizes.firstOrNull{it.pack=="200g"}?.pack ?: i.sizes.firstOrNull()?.pack ?: "200g")
+        val mass=input("5kg, 3.5kg",v?.bundle?.takeUnless{it=="?"}.orEmpty())
+        body.put(label(i.title(hi),18,wine,true))
+        body.put(label(t("Retail pack","पैक का वजन"),14,muted),gap=10)
+        body.put(pack,gap=5)
+        body.put(label(t("Whole bundle weight","पूरे बंडल का वजन"),14,muted),gap=12)
+        body.put(mass,gap=5)
+        val quick=panel(true)
+        for(w in listOf("3kg","3.5kg","4kg","5kg")) quick.put(button(w){mass.setText(w)},1f,2)
+        body.put(quick,gap=6)
+        body.put(label(t("Leave blank to enter later. Pending bundles count as units only.",
+            "वजन बाद में देने के लिए खाली छोड़ें। अभी केवल गिनती जुड़ेगी।"),13,muted),gap=8)
+        if(v!=null && !v.isBundle)body.put(label(t("Convert these pack counts into bundles. Use + Bundle to keep loose packs separate.",
+            "इन पैकों की गिनती बंडल में बदलें। अलग रखने के लिए + बंडल चुनें।"),14,wine,true),gap=8)
+        val all=CheckBox(this).apply{text=t("Apply to all dates, including new days","सभी पुराने और नए दिनों पर लागू करें")}
+        body.put(all,gap=10)
+        editor(t("Bundle size","बंडल का वजन"),body){
+            fun unit(s:String,u:String)=s.trim().let{if(it.toBigDecimalOrNull()!=null)it+u else it}
+            val label=bundleLabel(unit(pack.text.toString(),"g"),unit(mass.text.toString(),"kg"))
+            val change=BundleChange(c,i,v,label)
+            val current=decode(stock.encode())
+            val applied=change.applyTo(current)
+            require(applied || all.isChecked){t("This size already exists","यह वजन पहले से है")}
+            val changes=mutableMapOf<String,String>()
+            if(all.isChecked){
+                for((key,value) in prefs.all)if(key.startsWith("day:") && key!="day:$day"){
+                    val a=decode(JSONArray(value as String))
+                    if(change.applyTo(a))changes[key]=a.encode().toString()
+                }
+            }
+            val template=if(all.isChecked)catalog() else null
+            template?.let{change.applyTo(it)}
+            val count=changes.size+1
+            val scope=if(all.isChecked)t("All dates • $count including $day + new days","सभी दिन • $day सहित $count दिन और नए दिन") else date(day)
+            val msg=i.title(hi)+" • "+(v?.let{it.label+" → "} ?: "")+label+"\n"+scope+
+                "\n"+t("Selected day","चुना दिन")+" • "+current.sizes().total(hi)
+            confirm(msg){
+                val edit=prefs.edit()
+                for((key,value) in changes)edit.putString(key,value)
+                if(template!=null)edit.putString("catalog",template.encode(true).toString())
+                edit.putString("day:$day",current.encode().toString()).apply()
+                val selected=active?.id
+                stock=current;active=stock.find{it.id==selected}
+                filter=0;render(true)
+            }
+        }
+    }
+
+    private fun exportSummary(){
+        val limit=input("6",prefs.getInt("lowLimit",6).toString()).apply{
+            inputType=InputType.TYPE_CLASS_NUMBER
+        }
+        val body=panel().apply{pad(16,10)}
+        body.put(label(date(day),17,wine,true))
+        body.put(label(t("Low stock • units up to","कम स्टॉक • अधिकतम यूनिट"),14,muted),gap=14)
+        body.put(limit,gap=6)
+        body.put(label(t("Zero stock lists products with no units in any size.",
+            "जिस उत्पाद के सभी वजन खाली हैं वह शून्य स्टॉक में दिखेगा।"),14,muted),gap=8)
+        val d=dialog(t("Day summary • PNG","दिन का सारांश • PNG")).setView(body)
+            .setPositiveButton(t("Save PNG","PNG सेव करें"),null).show()
+        roundedDialog(d)
+        d.getButton(-1).setOnClickListener{
+            try{
+                val n=quantity(limit.text.toString())
+                val bitmap=stock.image(day,hi,n)
+                try{
+                    cacheDir.resolve("summary.png").outputStream().use{check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+                }finally{bitmap.recycle()}
+                prefs.edit().putInt("lowLimit",n).apply()
+                d.dismiss()
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/png").putExtra(Intent.EXTRA_TITLE,"gajak_summary_$day.png"),4)
+            }catch(e:Exception){toast(e.message.orEmpty())}
+        }
+    }
+
     private fun openDate(d:LocalDate){
         day=d
-        stock=load(d) ?: prefs.getString("catalog",null)?.let{decode(JSONArray(it))}
-            ?: assets.open("catalog.csv").bufferedReader().use{readCsv(it.readText())}
+        stock=load(d) ?: catalog()
         active=null;filter=0;query=""
         render()
     }
     private fun save(catalog:Boolean=false){
         val edit=prefs.edit().putString("day:$day",stock.encode().toString())
-        if(catalog) edit.putString("catalog",stock.encode(true).toString())
+        if(catalog) {
+            val previous=load(day)
+            val template=this.catalog()
+            val next=decode(stock.encode(true))
+            if(previous!=null) next.preserveScopedSizes(previous,template)
+            edit.putString("catalog",next.encode(true).toString())
+        }
         edit.apply()
     }
     private fun changed(){
@@ -139,11 +234,12 @@ class MainActivity: Activity() {
         tags.addAll(prefs.getStringSet("tags",emptySet()).orEmpty().sorted())
         window.statusBarColor=wine
         window.navigationBarColor=wine
+        upgradeBundles()
         openDate(state?.getString("day")?.let{LocalDate.parse(it)} ?: LocalDate.now())
         if(!prefs.contains("started")){
             prefs.edit().putBoolean("started",true).apply()
             val info=packageManager.getPackageInfo(packageName,0)
-            if(info.lastUpdateTime>info.firstInstallTime) dialog("Agarwal Gajak • 2.1")
+            if(info.lastUpdateTime>info.firstInstallTime) dialog("Agarwal Gajak • 2.2")
                 .setMessage("Each date starts at zero. Restore your previous JSON backup on the correct date from Data.\n\nहर दिन स्टॉक शून्य से शुरू होता है। सही तारीख चुनकर डेटा से पुराना JSON बैकअप लाएँ।")
                 .setPositiveButton("OK",null).show()
         }
@@ -152,7 +248,7 @@ class MainActivity: Activity() {
     private fun update(){
         val v=stock.sizes()
         grand.text=v.sumOf{it.qty.toLong()}.toString()
-        weightTotal.text=kg(v.sumOf{it.total})+" kg"
+        weightTotal.text=kg(v.sumOf{it.total})+" kg"+v.warning(hi)
     }
     private fun render(keep:Boolean=false){
         val y=if(keep && ::scroll.isInitialized) scroll.scrollY else 0
@@ -232,6 +328,7 @@ class MainActivity: Activity() {
         }
         hero.addView(art,LinearLayout.LayoutParams(0,dp(144),1f))
         body.put(hero)
+        body.put(button(t("Save day summary as PNG","दिन का सारांश PNG में सेव करें"),peach){exportSummary()}.icon("copy"),gap=8)
         val prev=day.minusDays(1)
         val last=load(prev)
         val summary=last?.sizes()?.total(hi) ?: t("No entry","कोई रिकॉर्ड नहीं")
@@ -304,10 +401,14 @@ class MainActivity: Activity() {
                     val narrow=resources.configuration.screenWidthDp<365 || resources.configuration.fontScale>1.15
                     val line=panel(true)
                     val details=panel(narrow)
-                    details.put(label(v.label,14,ink,true))
-                    val mass=label(format(v.total),12,muted)
+                    details.put(label(v.pack,14,ink,true))
+                    details.setOnClickListener{bundleEditor(c,i,v)}
+                    val mass=label(if(v.unknown)t("Pending","बाकी") else format(v.total),12,muted)
                     details.put(mass,if(narrow)1f else 0f,if(narrow)14 else 0)
-                    if('(' in v.label) details.put(label(v.label.substringAfter('(').dropLast(1)+t("/box","/बॉक्स"),11,wine,true).apply{background=bg(peach,6);pad(4,1);gravity=Gravity.CENTER})
+                    if(v.isBundle) details.put(label(v.bundle+t("/bundle","/बंडल")+" ✎",11,wine,true).apply{
+                        background=bg(peach,6);pad(4,3);gravity=Gravity.CENTER
+                        setOnClickListener{bundleEditor(c,i,v)}
+                    })
                     if(narrow) card.put(details,gap=5) else line.put(details,1f)
                     val qty=input("",v.qty.toString()).apply{
                         gravity=Gravity.CENTER;pad(1,8);inputType=InputType.TYPE_CLASS_NUMBER
@@ -318,7 +419,7 @@ class MainActivity: Activity() {
                     }
                     qty.watch{
                         v.qty=it.toIntOrNull() ?: 0
-                        mass.text=format(v.total);ct.text=c.sizes.total(hi);itotal.text=i.sizes.total(hi)
+                        mass.text=if(v.unknown)t("Pending","बाकी") else format(v.total);ct.text=c.sizes.total(hi);itotal.text=i.sizes.total(hi)
                         update();save()
                     }
                     fun step(s:String,n:Int){
@@ -336,6 +437,7 @@ class MainActivity: Activity() {
                 card.divider()
                 val foot=panel(true)
                 foot.put(button(t("+ Weight","+ वजन"),white){weights(i)})
+                foot.put(button(t("+ Bundle","+ बंडल"),peach){bundleEditor(c,i)}.apply{textSize=13f;pad(6,6)})
                 foot.put(itotal.apply{gravity=Gravity.END},1f)
                 card.put(foot,gap=5);cards.put(card,gap=7)
             }
@@ -445,11 +547,17 @@ class MainActivity: Activity() {
         }
         if(obj!=null){
             if(i!=null) for(v in i.sizes){
-                body.put(button(t("Remove ","हटाएँ ")+v.label,cream){
+                val row=panel(true)
+                val action=if(v.isBundle)t("Edit ","बदलें ") else t("Convert ","बंडल बनाएँ ")
+                row.put(button(action+v.label,peach){
+                    closeEditor(body);bundleEditor(c!!,i,v)
+                },1f)
+                row.put(button(t("Remove","हटाएँ"),cream){
                     confirm("$day • ${obj.en} • ${v.label} × ${v.qty} ?"){
                         i.sizes.remove(v);changed();closeEditor(body)
                     }
                 },gap=6)
+                body.put(row,gap=7)
             }
             body.put(button(t("Delete ","हटाएँ ")+obj.title(hi)){
                 confirm(t("Delete with stock?","स्टॉक सहित हटाएँ?")+" $day • "+obj.title(hi)){
@@ -511,6 +619,7 @@ class MainActivity: Activity() {
     }
     private fun dataMenu(){
         choose(t("Data","डेटा")+" • $day",listOf(
+            t("Day summary • PNG","दिन का सारांश • PNG") to {exportSummary()},
             t("Import CSV","CSV इम्पोर्ट") to {pick(1)},
             t("Export CSV • all","CSV • सभी") to {export("gajak_stock_$day.csv",stock.csv())},
             t("Export CSV • in stock","CSV • उपलब्ध") to {export("gajak_in_stock_$day.csv",stock.csv(true))},
@@ -527,7 +636,7 @@ class MainActivity: Activity() {
         for((k,v) in prefs.all) if(k.startsWith("day:")) dates.put(k.drop(4),JSONArray(v as String))
         dates.put(day.toString(),stock.encode())
         val catalog=prefs.getString("catalog",null)?.let{JSONArray(it)} ?: stock.encode(true)
-        return JSONObject().put("days",dates).put("tags",JSONArray(tags.toList())).put("catalog",catalog).put("hi",hi).toString()
+        return JSONObject().put("bundles",true).put("days",dates).put("tags",JSONArray(tags.toList())).put("catalog",catalog).put("hi",hi).toString()
     }
     private fun pick(code:Int){
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),code)
@@ -543,8 +652,8 @@ class MainActivity: Activity() {
         if(result!=RESULT_OK || uri.scheme!="content") return
         Thread {
             try {
-                if(code==3){
-                    requireNotNull(contentResolver.openOutputStream(uri,"wt")).use{out->cacheDir.resolve("export").inputStream().use{it.copyTo(out)}}
+                if(code==3 || code==4){
+                    requireNotNull(contentResolver.openOutputStream(uri,"wt")).use{out->cacheDir.resolve(if(code==4)"summary.png" else "export").inputStream().use{it.copyTo(out)}}
                     runOnUiThread{toast(t("Exported","सेव हुआ"))}
                 } else {
                     val text=requireNotNull(contentResolver.openInputStream(uri)).use{stream->
@@ -573,7 +682,7 @@ class MainActivity: Activity() {
         val info="$target\n${incoming.size} "+t("categories","श्रेणी")+" · ${incoming.sumOf{it.items.size}} "+t("items","उत्पाद")+"\n"+incoming.sizes().total(hi)
         fun applyImport(replace:Boolean){
             if(day!=target) return
-            if(replace) stock=incoming else stock.merge(incoming)
+            if(replace) stock=incoming.withDefaults() else stock.merge(incoming)
             active=null;changed()
         }
         dialog(t("Preview","पूर्वावलोकन")).setMessage(info)
@@ -582,16 +691,17 @@ class MainActivity: Activity() {
     }
     private fun restore(json:JSONObject){
         val dates=json.getJSONObject("days")
+        fun restoreStock(a:JSONArray)=decode(a).apply{if(!json.optBoolean("bundles"))withDefaults()}
         val verified=dates.keys().asSequence().associate { key ->
-            LocalDate.parse(key) to decode(dates.getJSONArray(key)).encode().toString()
+            LocalDate.parse(key) to restoreStock(dates.getJSONArray(key)).encode().toString()
         }
         require(verified.isNotEmpty())
-        val catalog=decode(json.getJSONArray("catalog")).encode(true).toString()
+        val catalog=restoreStock(json.getJSONArray("catalog")).encode(true).toString()
         val arr=json.getJSONArray("tags")
         val saved=(0 until arr.length()).map{parseWeight(arr.getString(it)).first}.toSet()
         runOnUiThread{
             confirm(t("Replace ALL saved dates? Backup days: ","सभी दिन बदलें? बैकअप में दिन: ")+verified.size){
-                val edit=prefs.edit().clear().putBoolean("started",true).putString("catalog",catalog).putStringSet("tags",saved)
+                val edit=prefs.edit().clear().putBoolean("bundles",true).putBoolean("started",true).putString("catalog",catalog).putStringSet("tags",saved)
                 verified.forEach{(d,data)->edit.putString("day:$d",data)}
                 hi=json.optBoolean("hi",false)
                 edit.putBoolean("hi",hi).apply()

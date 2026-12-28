@@ -8,6 +8,11 @@ import org.json.JSONObject
 val presets = "90g|100g|120g|140g|175g|180g|200g|200g (3kg)|200g (4kg)|250g|500g|1kg|2kg|3kg|4kg".split('|')
 private val pattern = Regex("""(\d{1,7}(?:\.\d{1,3})?)\s*(kg|g)(?:\s*\(\s*(\d{1,7}(?:\.\d{1,3})?)\s*(kg|g)\s*\))?""")
 fun parseWeight(input:String): Pair<String,Int> {
+    if(input.trim().endsWith(" (?)")){
+        val p=input.trim().removeSuffix(" (?)")
+        require("(" !in p)
+        return parseWeight(p).first+" (?)" to 0
+    }
     val m = pattern.matchEntire(input.lowercase().trim())?.groupValues ?: error("75g, 1.5kg, 250g (5kg)")
     fun part(i:Int):Pair<String,Int> {
         val n = m[i].toBigDecimal()
@@ -45,7 +50,7 @@ class Category(en:String,hi:String,id:String=UUID.randomUUID().toString()):Named
 }
 typealias Stock=MutableList<Category>
 fun Stock.sizes()=flatMap{it.sizes}
-fun List<Variant>.total(h:Boolean)=sumOf{it.qty.toLong()}.toString()+(if(h)" यूनिट" else " units")+"  ·  "+format(sumOf{it.total})
+fun List<Variant>.total(h:Boolean)=sumOf{it.qty.toLong()}.toString()+(if(h)" यूनिट" else " units")+"  ·  "+format(sumOf{it.total})+warning(h)
 fun Stock.report(day:String)= buildString {
     appendLine("*Agarwal Gajak | अग्रवाल गजक*")
     appendLine("Stock / स्टॉक • $day")
@@ -103,7 +108,7 @@ fun Stock.csv(onlyLive:Boolean=false)=buildString {
             if(!onlyLive && i.sizes.isEmpty()) row(c.en,c.hi,i.en,i.hi,"","","","")
             for(v in i.sizes){
                 if(onlyLive && v.qty==0) continue
-                row(c.en,c.hi,i.en,i.hi,v.label,v.grams.toString(),v.qty.toString(),v.total.toBigDecimal().movePointLeft(3).toPlainString())
+                row(c.en,c.hi,i.en,i.hi,v.label,v.grams.toString(),v.qty.toString(),if(v.unknown)"" else v.total.toBigDecimal().movePointLeft(3).toPlainString())
             }
         }
     }

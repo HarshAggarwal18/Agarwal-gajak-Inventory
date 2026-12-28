@@ -1,12 +1,12 @@
-# Agarwal Gajak Inventory 2.1
+# Agarwal Gajak Inventory 2.2
 
-A native Kotlin app for Android 8 or later and a standalone browser edition in index.html. Both run offline and store stock separately on each device. Use CSV for a single day or JSON for all days when transferring between editions.
+A native Kotlin app for Android 8 or later and a standalone browser edition in index.html. Both run offline and store stock separately on each device. The new bundle editor and PNG report are Android features. Resolve pending weights before moving files to the older browser edition.
 
 ## Android release
 
-[Download the signed APK from GitHub Releases](https://github.com/HarshAggarwal18/Agarwal-gajak-Inventory/releases/tag/v2.1)
+[Download the signed APK from GitHub Releases](https://github.com/HarshAggarwal18/Agarwal-gajak-Inventory/releases/tag/v2.2)
 
-Version 2.1 updates version 2.0 in place. Back up through **Data** before installing and keep the existing app installed. The Android app has four tabs.
+Version 2.2 updates versions 2.0 and 2.1 in place. Back up through **Data** before installing and keep the existing app installed. The Android app has four tabs.
 
 - **Stock** shows the daily overview, previous day, search, filters and quantity controls. Tap Stock again to return to the totals.
 - **Categories** shows counts and weights by category. Tap a name to open the group, **+** to add a product there or the pencil to edit the group. Use an item's pencil to change its category.
@@ -15,12 +15,20 @@ Version 2.1 updates version 2.0 in place. Back up through **Data** before instal
 
 <p><img src="docs/stock.png" width="290" alt="English stock screen"> <img src="docs/hindi.png" width="290" alt="Hindi stock screen"></p>
 
+## Bundles and day images
+
+Each Android product has **+ Bundle**. Enter the retail pack (such as 200g) and whole bundle weight (such as 5kg). Each unit on the bundle row then adds 5 kg. Blank bundle weights appear as (?) and count toward units only. Total weight shows a pending warning until those counts have a weight. Tap the badge to complete or correct the size. Tap the pack name to convert an existing count that represents bundles.
+
+The initial defaults add zero-count 5 kg bundles for five Khasta products and 4 kg for Punjabi. Existing quantities remain on their original rows. A correction applies to the selected day by default. Check **Apply to all dates** to update the default catalog and matching saved products. A saved date matches by product ID or by English category and product. The app matches a size by ID or original label and preserves that date's count. Two occupied rows cannot be combined by a correction. Back up before applying across dates.
+
+**Save day summary as PNG** uses the selected day and language. The report groups Khasta, Kadaka and Other, lists zero stock by product and low stock by variant, and sorts low counts first. The threshold starts at six units.
+
 ## Daily stock
 
 - The date picker, arrows and Today switch the working date. Check this date before entering stock or importing a file.
-- A new date starts at zero with seven categories, 18 items and 35 weights or your latest edited catalog. The catalog contains no counts. Saved days keep their own copies. A date you only view has no saved entry.
+- A new date starts at zero with seven categories, 18 items and 41 weights on Android or your latest edited catalog. The catalog contains no counts. Saved days keep their own copies. A date you only view has no saved entry.
 - Previous day shows the calendar day immediately before the selected date. Tap it for the bilingual report. Copy summary copies the selected date for WhatsApp.
-- Empty day asks for confirmation, then resets counts on that date. Products and weights remain.
+- Data → Reset day to zero asks for confirmation, then resets counts on that date. Products and weights remain.
 - Use Weights → New weight tag to save reusable weights across dates. Custom weights entered on items also become tags. One 200g (3kg) unit counts as a 3 kg carton.
 - Choose + Add item. An active category is preselected. Pencil buttons edit names and remove records. + Weight adds sizes.
 
@@ -41,7 +49,7 @@ On Linux use JDK 17 or 21, Kotlin 1.9.24, zip, Android SDK Platform 35 and Build
 Run the Kotlin inventory checks from the repository root with a local org.json JSON-java jar in JSON_JAR. Optionally pass the original 336-unit CSV as the final argument to the second command to verify the totals.
 
 ```sh
-kotlinc android/Inventory.kt android/test/InventoryTest.kt -cp "$JSON_JAR" -d build.tests.jar
+kotlinc android/Inventory.kt android/Bundles.kt android/test/InventoryTest.kt -cp "$JSON_JAR" -d build.tests.jar
 kotlin -cp "build.tests.jar:$JSON_JAR" InventoryTestKt
 ```
 
