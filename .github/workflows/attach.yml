@@ -1,0 +1,19 @@
+name: Attach signed APK to v2.2
+on:
+  push:
+    branches: [android-release-v2.2]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the signed file and attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          curl -fsSL "https://raw.githubusercontent.com/$GH_REPO/$GITHUB_SHA/Agarwal-Gajak-2.2.apk" -o Agarwal-Gajak-2.2.apk
+          echo "46ac391fdc69f52fd65e4f03390bd9e3710f12de8dbc6073aecb1132ef1d12eb  Agarwal-Gajak-2.2.apk" | sha256sum -c -
+          gh release upload v2.2 Agarwal-Gajak-2.2.apk
