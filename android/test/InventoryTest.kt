@@ -56,4 +56,28 @@ check(days[0].sizes().sumOf{it.total}==22500L)
 val conflict=BundleChange(cat,product,days[1].first().items.first().sizes.last(),"200g (4.5kg)")
 check(runCatching{conflict.applyTo(days[1])}.isFailure)
 println("Bundle corrections and missing weights passed")
+
+val opening=decode(catalog.encode(true))
+val pack=opening.sizes()[0].apply{qty=10}
+val bundle=opening.sizes().first{it.isBundle}.apply{qty=7}
+check(runCatching{opening.deduction(Action.SALE,mapOf(pack.id to 2,bundle.id to 8))}.isFailure)
+check(pack.qty==10 && bundle.qty==7)
+val sale=opening.deduction(Action.SALE,mapOf(pack.id to 2,bundle.id to 3))
+val reduction=sale.next.deduction(Action.REDUCTION,mapOf(pack.id to 1))
+val events=readMovements(JSONArray(listOf(sale.movement,reduction.movement).toJson().toString()))
+check(events.units(Action.SALE)==5L && events.units(Action.REDUCTION)==1L)
+check(events.units(Action.SALE,pack.id)==2L)
+check(reduction.next.undo(events.last()).csv()==sale.next.csv())
+val nextDay=readCsv(catalog.csv())
+nextDay.sizes().first().qty=4
+val carry=nextDay.carryFrom(reduction.next,emptyList())
+check(carry.next.sizes().first().qty==11)
+check(reduction.next.sizes().first().qty==7)
+check(carry.next.sizes().sumOf{it.qty}==15)
+check(carry.movement.count==11L)
+check(carry.next.undo(carry.movement).csv()==nextDay.csv())
+check(runCatching{carry.next.carryFrom(reduction.next,listOf(carry.movement))}.isFailure)
+carry.next.sizes().first().qty=1
+check(runCatching{carry.next.undo(carry.movement)}.isFailure)
+println("Sales, reductions, activity backup, carry and undo passed")
 }

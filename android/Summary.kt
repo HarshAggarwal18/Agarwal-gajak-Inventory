@@ -59,7 +59,7 @@ fun Stock.reportLines(day:LocalDate,hi:Boolean,limit:Int):List<ReportLine>{
     return lines
 }
 
-fun Stock.image(day:LocalDate,hi:Boolean,limit:Int):Bitmap {
+@JvmOverloads fun Stock.image(day:LocalDate,hi:Boolean,limit:Int,events:List<Movement> = emptyList()):Bitmap {
     val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{
         color=Color.WHITE;typeface=Typeface.MONOSPACE;textSize=40f
     }
@@ -94,11 +94,19 @@ fun Stock.image(day:LocalDate,hi:Boolean,limit:Int):Bitmap {
         }
         y+=step
     }
+    val activityStart=draws.size
+    for(line in events.note(hi).lines().filter{it.isNotBlank()}){
+        y+=step;write(line,margin)
+    }
+    if(events.isNotEmpty())y+=step
     require(y<=16000){"Report too long. Use CSV / CSV इस्तेमाल करें"}
     val bitmap=Bitmap.createBitmap(width,y.toInt(),Bitmap.Config.ARGB_8888)
     val canvas=Canvas(bitmap)
     canvas.drawColor(Color.BLACK)
-    for((text,x,baseline) in draws)canvas.drawText(text,x,baseline,paint)
+    draws.forEachIndexed{idx,(text,x,baseline)->
+        if(idx==activityStart)paint.color=0xff79dfaa.toInt()
+        canvas.drawText(text,x,baseline,paint)
+    }
     paint.strokeWidth=5f
     canvas.drawLine(margin,ruleY,margin+cell*28,ruleY,paint)
     return bitmap

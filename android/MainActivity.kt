@@ -191,7 +191,7 @@ class MainActivity: Activity() {
         d.getButton(-1).setOnClickListener{
             try{
                 val n=quantity(limit.text.toString())
-                val bitmap=stock.image(day,hi,n)
+                val bitmap=stock.image(day,hi,n,history)
                 try{
                     cacheDir.resolve("summary.png").outputStream().use{check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
                 }finally{bitmap.recycle()}
@@ -203,14 +203,223 @@ class MainActivity: Activity() {
         }
     }
 
+    private val green=0xff146445.toInt()
+    private val mint=0xffe2f4eb.toInt()
+    private var history=listOf<Movement>()
+    private fun historyFor(date:LocalDate)=readMovements(JSONArray(prefs.getString("moves:$date","[]")))
+    private fun commitStock(next:Stock,events:List<Movement>){
+        val selected=active?.id
+        stock=next
+        history=events
+        active=stock.find{it.id==selected}
+        save()
+        render(true)
+    }
+    private fun showHistory()=manager(t("Stock activity","स्टॉक का रिकॉर्ड")){body,d->
+        body.put(label(date(day),14,wine,true))
+        val sold=history.units(Action.SALE)
+        val reduced=history.units(Action.REDUCTION)
+        body.put(label(t("Total deducted","कुल कटौती")+"  −${sold+reduced}",20,green,true),gap=10)
+        body.put(label(t("Sold $sold  ·  Other reductions $reduced","बिक्री $sold  ·  अन्य कटौती $reduced"),14,green))
+        if(history.isEmpty())body.put(label(t("No entries yet","अभी कोई एंट्री नहीं"),14,muted),gap=12)
+        for((n,event) in history.asReversed().withIndex()){
+            body.divider()
+            val color=if(event.kind==Action.CARRY)wine else green
+            body.put(label("${event.time}   ${event.kind.title(hi)}  ·  ${event.count}",16,color,true))
+            body.put(label(event.describe(hi),14,ink),gap=6)
+            if(n==0)body.put(button(t("Undo last entry","पिछली एंट्री वापस लें"),cream){
+                confirm(t("Undo this entry?","एंट्री वापस लें?")+"\n"+event.describe(hi)){
+                    try{
+                        val next=stock.undo(event)
+                        d.dismiss()
+                        commitStock(next,history.dropLast(1))
+                    }catch(e:Exception){toast(e.message.orEmpty())}
+                }
+            },gap=6)
+        }
+    }
+    private fun review(plan:Plan,editor:Dialog?=null){
+        val e=plan.movement
+        val carry=e.kind==Action.CARRY
+        val title=when(e.kind){
+            Action.SALE->t("Confirm sale","बिक्री की पुष्टि")
+            Action.REDUCTION->t("Confirm reduction","कटौती की पुष्टि")
+            Action.CARRY->t("Carry remaining stock","बचा स्टॉक जोड़ें")
+        }
+        val intro=if(carry)t("Add ${e.count} units from ${day.minusDays(1)} to $day? Existing counts will increase. Skip if already counted.",
+            "${day.minusDays(1)} से ${e.count} यूनिट $day में जोड़ें? पहले से गिना है तो न जोड़ें।")
+            else t("Deduct ${e.count} units on $day?","$day को ${e.count} यूनिट घटाएँ?")
+        val target=day
+        val original=stock
+        val d=dialog(title).setMessage(intro+"\n\n"+e.describe(hi)+"\n\n"+
+            t("Stock after","बाद में स्टॉक")+" • "+plan.next.sizes().total(hi))
+            .setPositiveButton(t("Confirm","पुष्टि करें")){_,_->
+                if(target==day && original===stock){
+                    editor?.dismiss()
+                    commitStock(plan.next,history+e)
+                    toast("✓ "+e.kind.title(hi)+" · "+e.count)
+                }
+            }.show()
+        roundedDialog(d)
+    }
+    private fun movementPanel(body:LinearLayout,last:Stock?){
+        val actions=panel(true)
+        actions.put(button(t("+ Add sale","+ बिक्री"),green,white){entry(Action.SALE)},1f)
+        actions.put(button(t("− Reduce stock","− स्टॉक घटाएँ"),mint,green){entry(Action.REDUCTION)},1f,7)
+        body.put(actions,gap=9)
+        val sold=history.units(Action.SALE)
+        val reduced=history.units(Action.REDUCTION)
+        if(history.isNotEmpty()){
+            val box=panel().apply{background=bg(mint);pad(12,9);setOnClickListener{showHistory()}}
+            val row=panel(true)
+            row.put(label(t("Deducted","कुल कटौती")+"   −${sold+reduced}",16,green,true),1f)
+            row.put(label(t("Activity ›","रिकॉर्ड ›"),14,green,true))
+            box.put(row)
+            box.put(label(t("Sold $sold   ·   Other reductions $reduced","बिक्री $sold   ·   अन्य कटौती $reduced"),13,green))
+            body.put(box,gap=6)
+        }
+        val carried=history.units(Action.CARRY)
+        if(carried>0){
+            body.put(button(t("Carried in  +$carried units  ✓","पिछला स्टॉक  +$carried यूनिट  ✓"),white){showHistory()},gap=6)
+        }else if(last!=null && last.sizes().any{it.qty>0}){
+            body.put(button(t("Carry over from ","बचा स्टॉक जोड़ें • ")+date(day.minusDays(1)),white){
+                try{review(stock.carryFrom(last,history))}catch(e:Exception){toast(e.message.orEmpty())}
+            }.icon("history"),gap=6)
+        }
+    }
+
+    private fun entry(kind:Action){
+        val sale=kind==Action.SALE
+        val live=stock.flatMap{c->c.items.flatMap{i->i.sizes.filter{it.qty>0}.map{Triple(c,i,it)}}}
+        if(live.isEmpty()){
+            toast(t("Enter or carry over stock first","पहले स्टॉक भरें या पिछले दिन से जोड़ें"))
+            return
+        }
+        val sheet=Dialog(this,android.R.style.Theme_Material_Light_NoActionBar)
+        val root=panel().apply{setBackgroundColor(cream);isFocusableInTouchMode=true}
+        val head=panel().apply{pad(14,10);setBackgroundColor(white)}
+        val bar=panel(true)
+        bar.put(serif(if(sale)t("Add sale","बिक्री") else t("Reduce stock","स्टॉक घटाएँ"),21,wine),1f)
+        bar.put(button(t("Cancel","रद्द करें"),cream){sheet.dismiss()})
+        head.put(bar)
+        head.put(label(date(day),14,muted))
+        val search=input(t("Search items or sizes","उत्पाद या वजन खोजें")).icon("search",muted)
+        head.put(search,gap=9)
+        val closing=CheckBox(this).apply{text=t("Enter remaining counts instead","बची हुई मात्रा भरें")}
+        if(!sale)head.put(closing,gap=5)
+        val hint=label("",13,muted)
+        head.put(hint,gap=5)
+        root.put(head)
+        val list=panel().apply{pad(12,6)}
+        val area=ScrollView(this).apply{addView(list)}
+        root.put(area,1f)
+        val bottom=panel().apply{setBackgroundColor(white);pad(14,10)}
+        val total=label("",15,green,true)
+        bottom.put(total)
+        val reviewButton=button(t("Review","जाँचें"),green,white){}
+        bottom.put(reviewButton,gap=7)
+        root.put(bottom)
+        val amounts=mutableMapOf<String,Int>()
+        val invalid=mutableSetOf<String>()
+        val fields=mutableListOf<EditText>()
+        val refresh=mutableListOf<()->Unit>()
+        val cards=mutableListOf<Pair<String,View>>()
+        fun summarize(){
+            val units=amounts.values.sumOf{it.toLong()}
+            total.setTextColor(if(invalid.isEmpty())green else wine)
+            total.text=if(invalid.isEmpty())t("Selected: ${amounts.size} sizes  ·  −$units units","${amounts.size} वजन चुने  ·  −$units यूनिट")
+                else t("Check ${invalid.size} quantities above stock","${invalid.size} मात्रा स्टॉक से अधिक")
+            reviewButton.isEnabled=invalid.isEmpty() && units>0
+            reviewButton.alpha=if(reviewButton.isEnabled)1f else .46f
+        }
+        for((c,i,v) in live){
+            val card=panel().apply{background=surface();pad(11,9)}
+            val row=panel(true)
+            val info=panel()
+            info.put(label(i.title(hi),16,ink,true))
+            info.put(label(c.title(hi)+"  ·  "+v.label,13,muted))
+            row.put(info,1f)
+            val qty=input("0").apply{
+                gravity=Gravity.CENTER;pad(1,7);inputType=InputType.TYPE_CLASS_NUMBER
+                filters=arrayOf(InputFilter.LengthFilter(7));setSelectAllOnFocus(true)
+                contentDescription=i.title(hi)+" "+v.label
+            }
+            fields.add(qty)
+            fun adjust(n:Int){
+                val start=qty.text.toString().toIntOrNull() ?: if(closing.isChecked)v.qty else 0
+                qty.setText((start+n).coerceIn(0,v.qty).toString())
+                qty.setSelection(qty.length())
+            }
+            row.put(button("−",mint,green){adjust(-1)})
+            row.addView(qty,LinearLayout.LayoutParams(dp(62),-2).apply{leftMargin=dp(3)})
+            row.put(button("+",mint,green){adjust(1)},gap=3)
+            card.put(row)
+            val preview=label("",13,green,true)
+            card.put(preview,gap=5)
+            val refreshLine:()->Unit={
+                val value=qty.text.toString().toIntOrNull()
+                val amount=if(value==null)0 else if(closing.isChecked)v.qty-value else value
+                val bad=amount !in 0..v.qty
+                if(bad)invalid.add(v.id) else invalid.remove(v.id)
+                if(!bad && amount>0)amounts[v.id]=amount else amounts.remove(v.id)
+                preview.setTextColor(if(bad)wine else if(amount==0)muted else green)
+                preview.text=when{
+                    bad->t("Only ${v.qty} available","सिर्फ ${v.qty} उपलब्ध")
+                    amount==0->t("Available: ${v.qty}","उपलब्ध: ${v.qty}")
+                    else->t("${v.qty} available  −$amount  →  ${v.qty-amount} left","${v.qty} उपलब्ध  −$amount  →  ${v.qty-amount} शेष")
+                }
+                summarize()
+            }
+            refresh.add(refreshLine)
+            qty.watch{refreshLine()}
+            list.put(card,gap=6)
+            cards.add("${i.en} ${i.hi} ${c.en} ${c.hi} ${v.label}" to card)
+        }
+        val empty=label(t("No matches","कोई उत्पाद नहीं"),15,muted).apply{visibility=View.GONE}
+        list.put(empty,gap=12)
+        search.watch{s->
+            cards.forEach{(key,v)->v.visibility=if(key.contains(s.trim(),true))View.VISIBLE else View.GONE}
+            empty.visibility=if(cards.none{it.second.visibility==View.VISIBLE})View.VISIBLE else View.GONE
+            area.scrollTo(0,0)
+        }
+        fun mode(){
+            hint.text=when{
+                sale->t("Enter sold units. Each bundle counts as one.","बिकी यूनिट भरें। हर बंडल एक यूनिट है।")
+                closing.isChecked->t("Enter what is left. Blank keeps current stock.","बची मात्रा भरें। खाली छोड़ने पर बदलाव नहीं होगा।")
+                else->t("Enter units to deduct, excluding recorded sales.","दर्ज बिक्री को छोड़कर घटाने वाली मात्रा भरें।")
+            }
+            fields.forEachIndexed{n,f->
+                val q=f.text.toString().toIntOrNull()
+                if(q!=null && q<=live[n].third.qty)f.setText((live[n].third.qty-q).toString())
+                f.hint=if(closing.isChecked)live[n].third.qty.toString() else "0"
+                refresh[n]()
+            }
+        }
+        mode()
+        closing.setOnCheckedChangeListener{_,_->mode()}
+        reviewButton.setOnClickListener{
+            try{review(stock.deduction(kind,amounts),sheet)}catch(e:Exception){toast(e.message.orEmpty())}
+        }
+        sheet.setContentView(root)
+        sheet.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        if(android.os.Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener{v,insets->
+            val b=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            v.setPadding(b.left,b.top,b.right,b.bottom);insets
+        }
+        root.requestFocus()
+        sheet.show()
+    }
+
     private fun openDate(d:LocalDate){
         day=d
         stock=load(d) ?: catalog()
+        history=historyFor(d)
         active=null;filter=0;query=""
         render()
     }
     private fun save(catalog:Boolean=false){
         val edit=prefs.edit().putString("day:$day",stock.encode().toString())
+        edit.putString("moves:$day",history.toJson().toString())
         if(catalog) {
             val previous=load(day)
             val template=this.catalog()
@@ -239,7 +448,7 @@ class MainActivity: Activity() {
         if(!prefs.contains("started")){
             prefs.edit().putBoolean("started",true).apply()
             val info=packageManager.getPackageInfo(packageName,0)
-            if(info.lastUpdateTime>info.firstInstallTime) dialog("Agarwal Gajak • 2.2")
+            if(info.lastUpdateTime>info.firstInstallTime) dialog("Agarwal Gajak • 2.3")
                 .setMessage("Each date starts at zero. Restore your previous JSON backup on the correct date from Data.\n\nहर दिन स्टॉक शून्य से शुरू होता है। सही तारीख चुनकर डेटा से पुराना JSON बैकअप लाएँ।")
                 .setPositiveButton("OK",null).show()
         }
@@ -316,7 +525,7 @@ class MainActivity: Activity() {
         metrics.put(count,0.95f);metrics.put(weight,1.35f,6)
         left.put(metrics,gap=12)
         update()
-        left.put(button(t("Copy summary","सारांश कॉपी करें"),gold){copy(stock.report(day.toString()))}
+        left.put(button(t("Copy summary","सारांश कॉपी करें"),gold){copy(stock.report(day.toString())+history.note(hi))}
             .icon("copy").apply{textSize=13f;minHeight=dp(39)},gap=5)
         hero.put(left,1.22f)
         val art=ImageView(this).apply{
@@ -328,12 +537,13 @@ class MainActivity: Activity() {
         }
         hero.addView(art,LinearLayout.LayoutParams(0,dp(144),1f))
         body.put(hero)
-        body.put(button(t("Save day summary as PNG","दिन का सारांश PNG में सेव करें"),peach){exportSummary()}.icon("copy"),gap=8)
         val prev=day.minusDays(1)
         val last=load(prev)
+        movementPanel(body,last)
+        body.put(button(t("Save day summary as PNG","दिन का सारांश PNG में सेव करें"),peach){exportSummary()}.icon("copy"),gap=8)
         val summary=last?.sizes()?.total(hi) ?: t("No entry","कोई रिकॉर्ड नहीं")
         body.put(button(t("Previous day","पिछला दिन")+"  ·  "+summary+"  ›",white){
-            val report=last?.report(prev.toString()) ?: t("No saved entry","कोई रिकॉर्ड नहीं")
+            val report=last?.let{it.report(prev.toString())+historyFor(prev).note(hi)} ?: t("No saved entry","कोई रिकॉर्ड नहीं")
             dialog(date(prev)).setMessage(report).setPositiveButton(t("Open date","दिन खोलें")){_,_->openDate(prev)}
                 .setNeutralButton(t("Copy","कॉपी")){_,_->copy(report)}.show()
         }.icon("history").apply{textSize=13f;background=surface()},gap=7)
@@ -433,6 +643,17 @@ class MainActivity: Activity() {
                     line.addView(qty,LinearLayout.LayoutParams(dp(if(narrow)68 else 54),-2).apply{leftMargin=dp(3)})
                     step("+",1);step("+5",5);step("+10",10)
                     card.put(line,gap=8)
+                    val sold=history.units(Action.SALE,v.id)
+                    val reduced=history.units(Action.REDUCTION,v.id)
+                    if(sold+reduced>0){
+                        val note=listOfNotNull(
+                            if(sold>0)t("Sold −$sold","बिक्री −$sold") else null,
+                            if(reduced>0)t("Reduced −$reduced","कटौती −$reduced") else null
+                        ).joinToString("   ·   ")
+                        card.put(label(note,13,green,true).apply{
+                            background=bg(mint,8);pad(8,4);setOnClickListener{showHistory()}
+                        },gap=4)
+                    }
                 }
                 card.divider()
                 val foot=panel(true)
@@ -613,13 +834,15 @@ class MainActivity: Activity() {
         editor(i.title(hi),body){addSizes(i,selected,custom);changed()}
     }
     private fun reset(){
-        confirm(t("Set all quantities to zero for ","सभी मात्राएँ शून्य करें • ")+date(day)+"?"){
+        confirm(t("Clear quantities and stock activity for ","मात्रा और रिकॉर्ड हटाएँ • ")+date(day)+"?"){
+            history=emptyList()
             stock.sizes().forEach{it.qty=0};save();filter=0;render(true)
         }
     }
     private fun dataMenu(){
         choose(t("Data","डेटा")+" • $day",listOf(
             t("Day summary • PNG","दिन का सारांश • PNG") to {exportSummary()},
+            t("Stock activity","स्टॉक का रिकॉर्ड") to {showHistory()},
             t("Import CSV","CSV इम्पोर्ट") to {pick(1)},
             t("Export CSV • all","CSV • सभी") to {export("gajak_stock_$day.csv",stock.csv())},
             t("Export CSV • in stock","CSV • उपलब्ध") to {export("gajak_in_stock_$day.csv",stock.csv(true))},
@@ -633,10 +856,12 @@ class MainActivity: Activity() {
     }
     private fun backup():String{
         val dates=JSONObject()
+        val events=JSONObject()
+        for((k,v) in prefs.all)if(k.startsWith("moves:"))events.put(k.drop(6),JSONArray(v as String))
         for((k,v) in prefs.all) if(k.startsWith("day:")) dates.put(k.drop(4),JSONArray(v as String))
         dates.put(day.toString(),stock.encode())
         val catalog=prefs.getString("catalog",null)?.let{JSONArray(it)} ?: stock.encode(true)
-        return JSONObject().put("bundles",true).put("days",dates).put("tags",JSONArray(tags.toList())).put("catalog",catalog).put("hi",hi).toString()
+        return JSONObject().put("activity",events).put("bundles",true).put("days",dates).put("tags",JSONArray(tags.toList())).put("catalog",catalog).put("hi",hi).toString()
     }
     private fun pick(code:Int){
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),code)
@@ -682,11 +907,14 @@ class MainActivity: Activity() {
         val info="$target\n${incoming.size} "+t("categories","श्रेणी")+" · ${incoming.sumOf{it.items.size}} "+t("items","उत्पाद")+"\n"+incoming.sizes().total(hi)
         fun applyImport(replace:Boolean){
             if(day!=target) return
-            if(replace) stock=incoming.withDefaults() else stock.merge(incoming)
+            if(replace){
+                history=emptyList()
+                stock=incoming.withDefaults()
+            }else stock.merge(incoming)
             active=null;changed()
         }
         dialog(t("Preview","पूर्वावलोकन")).setMessage(info)
-            .setNeutralButton(t("Replace day","दिन बदलें")){_,_->confirm(t("Replace stock on ","स्टॉक बदलें • ")+target+"?"){applyImport(true)}}
+            .setNeutralButton(t("Replace day","दिन बदलें")){_,_->confirm(t("Replace stock and clear activity on ","स्टॉक बदलें और रिकॉर्ड हटाएँ • ")+target+"?"){applyImport(true)}}
             .setPositiveButton(t("Merge","मिलाएँ")){_,_->applyImport(false)}.show()
     }
     private fun restore(json:JSONObject){
@@ -696,6 +924,12 @@ class MainActivity: Activity() {
             LocalDate.parse(key) to restoreStock(dates.getJSONArray(key)).encode().toString()
         }
         require(verified.isNotEmpty())
+        val events=json.optJSONObject("activity") ?: JSONObject()
+        val log=events.keys().asSequence().associate{key->
+            val d=LocalDate.parse(key)
+            require(d in verified)
+            d to readMovements(events.getJSONArray(key)).toJson().toString()
+        }
         val catalog=restoreStock(json.getJSONArray("catalog")).encode(true).toString()
         val arr=json.getJSONArray("tags")
         val saved=(0 until arr.length()).map{parseWeight(arr.getString(it)).first}.toSet()
@@ -703,6 +937,7 @@ class MainActivity: Activity() {
             confirm(t("Replace ALL saved dates? Backup days: ","सभी दिन बदलें? बैकअप में दिन: ")+verified.size){
                 val edit=prefs.edit().clear().putBoolean("bundles",true).putBoolean("started",true).putString("catalog",catalog).putStringSet("tags",saved)
                 verified.forEach{(d,data)->edit.putString("day:$d",data)}
+                log.forEach{(d,data)->edit.putString("moves:$d",data)}
                 hi=json.optBoolean("hi",false)
                 edit.putBoolean("hi",hi).apply()
                 tags.clear();tags.addAll(saved)

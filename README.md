@@ -1,12 +1,12 @@
-# Agarwal Gajak Inventory 2.2
+# Agarwal Gajak Inventory 2.3
 
-A native Kotlin app for Android 8 or later and a standalone browser edition in index.html. Both run offline and store stock separately on each device. The new bundle editor and PNG report are Android features. Resolve pending weights before moving files to the older browser edition.
+A native Kotlin app for Android 8 or later and a standalone browser edition in index.html. Both run offline and store stock separately on each device. The bundle editor, PNG report, sales and activity history are Android features. Use Android JSON backups to retain sales and carry history. Resolve pending weights before moving files to the older browser edition.
 
 ## Android release
 
-[Download the signed APK from GitHub Releases](https://github.com/HarshAggarwal18/Agarwal-gajak-Inventory/releases/tag/v2.2)
+[Download the signed APK from GitHub Releases](https://github.com/HarshAggarwal18/Agarwal-gajak-Inventory/releases/tag/v2.3)
 
-Version 2.2 updates versions 2.0 and 2.1 in place. Back up through **Data** before installing and keep the existing app installed. The Android app has four tabs.
+Version 2.3 updates versions 2.0 through 2.2 in place. Back up through **Data** before installing and keep the existing app installed. The Android app has four tabs.
 
 - **Stock** shows the daily overview, previous day, search, filters and quantity controls. Tap Stock again to return to the totals.
 - **Categories** shows counts and weights by category. Tap a name to open the group, **+** to add a product there or the pencil to edit the group. Use an item's pencil to change its category.
@@ -14,6 +14,17 @@ Version 2.2 updates versions 2.0 and 2.1 in place. Back up through **Data** befo
 - **Data** provides imports, exports, backups and a confirmed reset for the selected date.
 
 <p><img src="docs/stock.png" width="290" alt="English stock screen"> <img src="docs/hindi.png" width="290" alt="Hindi stock screen"></p>
+
+## Morning counts, sales and closing stock
+
+- Start with an empty day or tap **Carry over** when the previous date has stock. This adds the remaining units to current counts, keeping the previous date intact. Review the preview before confirming. Skip it if the opening count already includes that stock. The transfer is a one-time snapshot. Later edits to yesterday do not resync.
+- Enter opening counts, replenishment and corrections using the normal quantity controls. They do not create sales or reductions.
+- Tap **Add sale** and enter units for each sold size. Search in either language. Review shows before and after quantities, with no invoice or payment step.
+- Use **Reduce stock** for non-sale deductions. To reconcile with a physical count, select **Enter remaining counts instead**. Enter zero for sold-out items and leave unaffected rows blank. Recorded sales are already deducted.
+- Tap the green **Activity** panel to see entries for the selected date. Undo is limited to the latest entry and checks that its affected counts and sizes still match.
+- Reset or Replace day clears that day's activity. Merge updates counts without logging a sale. JSON backups retain daily activity. CSV remains a snapshot of remaining stock.
+
+<p><img src="docs/sale.png" width="270" alt="Add a sale"> <img src="docs/activity.png" width="270" alt="Stock activity"></p>
 
 ## Bundles and day images
 
@@ -49,7 +60,7 @@ On Linux use JDK 17 or 21, Kotlin 1.9.24, zip, Android SDK Platform 35 and Build
 Run the Kotlin inventory checks from the repository root with a local org.json JSON-java jar in JSON_JAR. Optionally pass the original 336-unit CSV as the final argument to the second command to verify the totals.
 
 ```sh
-kotlinc android/Inventory.kt android/Bundles.kt android/test/InventoryTest.kt -cp "$JSON_JAR" -d build.tests.jar
+kotlinc android/Inventory.kt android/Bundles.kt android/Movements.kt android/test/InventoryTest.kt -cp "$JSON_JAR" -d build.tests.jar
 kotlin -cp "build.tests.jar:$JSON_JAR" InventoryTestKt
 ```
 
